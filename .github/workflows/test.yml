@@ -1,0 +1,25 @@
+name: tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: twiggy
+          POSTGRES_PASSWORD: twiggy
+          POSTGRES_DB: twiggy
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U twiggy" --health-interval 2s --health-retries 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - run: uv run ruff check --config pyproject.toml . ../evals
+      - run: uv run ruff format --check --config pyproject.toml . ../evals
+      # The dataset is not in the repo, so the one test that needs it is skipped here.
+      - run: uv run pytest -q -rs
