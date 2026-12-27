@@ -1,4 +1,4 @@
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -33,6 +33,12 @@ class Settings(BaseSettings):
     # Genie turns that call the model, per day (IST). These never apply to /mcp.
     genie_turns_per_user: int = 60
     genie_turns_total: int = 1000
+
+    @field_validator("database_url", "base_url", "llm_base_url", "llm_api_key", "llm_model")
+    @classmethod
+    def clean(cls, value: str) -> str:
+        """Pasted values often bring a line break, a space or quotes with them."""
+        return value.strip().strip("\"'").strip()
 
     @property
     def sqlalchemy_url(self) -> str:

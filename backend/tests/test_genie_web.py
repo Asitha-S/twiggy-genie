@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 
 from app.agent.llm import ChatLLM, LLMError
 from app.agent.mcp_client import connect
-from app.config import settings
+from app.config import Settings, settings
 from app.db import transaction
 from app.errors import AppError
 from app.models import AgentRun, AuthToken
@@ -139,3 +139,22 @@ def test_adapter_does_not_retry_a_bad_key(monkeypatch):
     with pytest.raises(LLMError, match="401"):
         asyncio.run(llm.complete([], []))
     assert len(left) == 1
+
+
+@pytest.mark.parametrize("pasted", ["key-123\n", "  key-123 ", '"key-123"\r\n'])
+def test_stray_characters_around_a_pasted_key_are_removed(monkeypatch, pasted):
+    monkeypatch.setenv("LLM_API_KEY", pasted)
+    assert Settings().llm_api_key == "key-123"
+
+
+def test_a_failed_model_call_logs_the_reason_but_never_the_key(monkeypatch, caplog):
+    monkeypatch.setattr("asyncio.sleep", _no_sleep)
+
+    def refuse(request):  # what httpx raises for a key with a line break in it
+        raise httpx.LocalProtocolError("Illegal header value b'Bearer secret-key\\n'")
+
+    llm = ChatLLM(httpx.MockTransport(refuse))
+    with pytest.raises(LLMError, match="LocalProtocolError"):
+        asyncio.run(llm.complete([], []))
+    assert "LocalProtocolError" in caplog.text
+    assert "secret-key" not in caplog.text

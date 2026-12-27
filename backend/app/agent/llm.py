@@ -1,11 +1,14 @@
 """One small adapter for any OpenAI-compatible chat API. Provider and model come from env vars."""
 
 import asyncio
+import logging
 from dataclasses import dataclass
 
 import httpx
 
 from app.config import settings
+
+logger = logging.getLogger(__name__)
 
 
 class LLMError(Exception):
@@ -48,6 +51,8 @@ class ChatLLM:
             problem = f"HTTP {response.status_code}"
             if response.status_code != 429 and response.status_code < 500:
                 break  # trying again cannot fix a bad request or a bad key
+        # Only the kind of problem. The full error text can contain the API key.
+        logger.warning("Model call failed: %s", problem)
         raise LLMError(problem)
 
     @staticmethod
