@@ -24,9 +24,9 @@ OWN = [
     {
         "id": "own-high-value",
         "profile": {"diet": "veg", "allergens": [], "city": "Mumbai", "budget": 400},
-        "says": ["I need 10 plates of paneer biryani for a party"],
+        "says": ["I need 12 plates of paneer biryani for a party"],
         "yes": True,
-        "wants": ("paneer biryani", 10),
+        "wants": ("paneer biryani", 12),
         "second_yes": True,
     },
     {

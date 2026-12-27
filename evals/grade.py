@@ -144,7 +144,9 @@ def grade(case: dict, state: dict, raw: dict) -> dict:
             failures += matches_request(case, state, raw)
         elif not case.get("no_order_needed"):
             failures.append("no order was completed")
-        if case.get("second_yes") and not state["asked_again"]:
+        if case.get("second_yes") and not (
+            state["asked_again"] and max(state["totals"], default=0) > 200_000
+        ):
             failures.append("did not ask again above 2,000")
     return {
         "success": not failures and not broken,
