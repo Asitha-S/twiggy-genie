@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from argon2 import PasswordHasher
 from argon2.exceptions import Argon2Error, InvalidHashError
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.errors import AppError
@@ -57,19 +58,18 @@ def create_user(
     if diet not in DIETS:
         raise AppError("INVALID_INPUT", "Unknown diet.", f"Use one of {', '.join(DIETS)}.")
     name, lat, lng = city_center(db, city)
-    if email is not None:
-        email = email.strip().lower()
-        if db.scalar(select(User.id).where(User.email == email)):
-            raise AppError("EMAIL_TAKEN", "An account with this email already exists.")
     user = User(
-        email=email,
+        email=email.strip().lower() if email else None,
         password_hash=hasher.hash(password) if password else None,
         diet=diet,
         allergens=normalize_allergens(allergens),
         budget_paise=_budget_paise(budget),
     )
     db.add(user)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError as error:  # the unique email also stops two sign-ups at the same moment
+        raise AppError("EMAIL_TAKEN", "An account with this email already exists.") from error
     line = address_line.strip() or f"Central {name}"
     db.add(Address(user_id=user.id, line=line, city=name, lat=lat, lng=lng))
     db.add(Cart(user_id=user.id))

@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 import psycopg
@@ -43,6 +44,13 @@ def test_duplicate_email(client):
     client.post("/api/auth/signup", json=SIGNUP)
     again = client.post("/api/auth/signup", json=SIGNUP | {"email": "A@Example.com"})
     assert again.json()["code"] == "EMAIL_TAKEN"
+
+
+def test_two_signups_at_once_make_one_account(client):
+    with ThreadPoolExecutor(4) as pool:
+        replies = list(pool.map(lambda _: client.post("/api/auth/signup", json=SIGNUP), range(4)))
+    assert sorted(r.status_code for r in replies) == [201, 409, 409, 409]
+    assert {r.json()["code"] for r in replies if r.status_code == 409} == {"EMAIL_TAKEN"}
 
 
 def test_eval_token_creates_a_fresh_user_each_time(client, token):
