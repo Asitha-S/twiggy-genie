@@ -108,3 +108,15 @@ class OrderOut(BaseModel):
     delivery_address: str
     eta_minutes: int
     timeline: list[TimelineOut]
+
+
+class UsualDish(BaseModel):
+    dish_id: str
+    name: str
+    restaurant_name: str
+    price_rupees: float
+    times_ordered: int
+
+
+class TrackOut(OrderOut):
+    usual_dishes: list[UsualDish]

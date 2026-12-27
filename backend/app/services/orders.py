@@ -2,7 +2,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -249,10 +249,42 @@ def _find_order(db: Session, user_id: int, order_id: int | None, lock: bool = Fa
     return order
 
 
+def usual_dishes(db: Session, user_id: int, limit: int = 3) -> list[dict]:
+    """What this user orders most, latest first on a tie. Only dishes they could order right now."""
+    user, address = auth.get_user(db, user_id), auth.get_address(db, user_id)
+    times = func.count()
+    ordered = db.execute(
+        select(OrderItem.dish_id, times)
+        .join(Order, Order.id == OrderItem.order_id)
+        .where(Order.user_id == user_id, Order.cancelled_at.is_(None))
+        .group_by(OrderItem.dish_id)
+        .order_by(times.desc(), func.max(Order.id).desc())
+        .limit(20)
+    ).all()
+    found = []
+    for dish_id, count in ordered:
+        dish = db.get_one(Dish, dish_id)
+        try:
+            check_orderable(dish, user, address)
+        except AppError:
+            continue
+        found.append(
+            {
+                "dish_id": dish.id,
+                "name": dish.name,
+                "restaurant_name": dish.restaurant.name,
+                "price_rupees": dish.price_paise / 100,
+                "times_ordered": count,
+            }
+        )
+    return found[:limit]
+
+
 def track_order(
     db: Session, user_id: int, order_id: int | None = None, now: datetime | None = None
 ) -> dict:
-    return order_view(db, _find_order(db, user_id, order_id), now or datetime.now(UTC))
+    order = order_view(db, _find_order(db, user_id, order_id), now or datetime.now(UTC))
+    return order | {"usual_dishes": usual_dishes(db, user_id)}
 
 
 def list_orders(db: Session, user_id: int, now: datetime | None = None) -> list[dict]:

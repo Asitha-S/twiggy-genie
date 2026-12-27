@@ -136,6 +136,19 @@ def test_the_model_sees_earlier_turns_and_the_real_cart(chat):
     assert [m["content"] for m in sent if m["role"] == "user"] == ["paneer biryani", "make it two"]
 
 
+def test_genie_remembers_past_orders_and_only_then_sees_more_instructions(chat):
+    c = chat()
+    c.say("paneer biryani", PREVIEW, "Shall I order it?")
+    first = c.llm.seen[0][0]["content"]
+    assert first.startswith(f"{genie.PROMPT}\n\nCurrent state")  # what the evals measured
+    assert "usual_dishes" not in first
+    c.say("yes")
+    c.say("my usual please", PREVIEW, "Your usual Paneer Biryani. Shall I order it?")
+    later = c.llm.seen[0][0]["content"]
+    assert genie.MEMORY in later
+    assert '"usual_dishes": [{"dish_id": "PANEER"' in later
+
+
 def test_swap_for_something_less_spicy(chat):
     c = chat()
     c.say("paneer biryani", PREVIEW, "Shall I order it?")

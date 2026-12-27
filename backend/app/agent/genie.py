@@ -180,15 +180,29 @@ async def _confirm(turn: Turn, mcp) -> None:
             turn.reply += " Here is a new preview. Reply yes to order it."
 
 
+# Added only for a user who has ordered before.
+MEMORY = """
+Memory
+- usual_dishes is what this user has ordered most, best first. "My usual" or "same again" means the
+  first one: add it by its dish_id, then preview.
+- When you have to ask what they want, you may offer their usual by name.
+"""
+
+
 async def _think(turn: Turn, mcp, llm, profile: dict, history: list[dict]) -> None:
     _, cart = await mcp.call("view_cart")
     context = {
         "profile": profile,
         "cart": cart,
     }
+    prompt = PROMPT
+    ordered_before, latest = await mcp.call("track_order")
+    if ordered_before and latest["usual_dishes"]:
+        context["usual_dishes"] = latest["usual_dishes"]
+        prompt += MEMORY
     system = {
         "role": "system",
-        "content": f"{PROMPT}\n\nCurrent state, from the server:\n{json.dumps(context)}",
+        "content": f"{prompt}\n\nCurrent state, from the server:\n{json.dumps(context)}",
     }
     specs = tool_specs(await mcp.tools())
     on_event = turn.on_event

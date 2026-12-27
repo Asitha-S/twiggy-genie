@@ -18,7 +18,7 @@ from pydantic import Field
 from app.config import settings
 from app.db import transaction
 from app.errors import AppError
-from app.schemas import CartOut, MenuOut, OrderOut, PreviewOut, SearchOut
+from app.schemas import CartOut, MenuOut, OrderOut, PreviewOut, SearchOut, TrackOut
 from app.services import auth, cart, orders, search
 
 logger = logging.getLogger(__name__)
@@ -183,7 +183,7 @@ def place_order(
 
 def track_order(
     order_id: Annotated[int | None, Field(description="Leave out for the latest order.")] = None,
-) -> Annotated[CallToolResult, OrderOut]:
+) -> Annotated[CallToolResult, TrackOut]:
     """Get the status and timeline of one of the user's orders."""
     return run(orders.track_order, order_id)
 

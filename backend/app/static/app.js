@@ -361,13 +361,25 @@ function listen() {
 $("mic").hidden = !Recognition;
 $("mic").addEventListener("click", () => (listening ? stopVoice() : listen()));
 
+function greet(usual) {
+  add(el("div", "Hi! What would you like to eat?", "bubble"));
+  if (!usual) return;
+  const button = el("button", `My usual: ${usual.name} from ${usual.restaurant_name}`, "suggestion");
+  button.type = "button";
+  button.addEventListener("click", () => {
+    button.remove();
+    send("My usual, please");
+  });
+  add(button);
+}
+
 async function showChat() {
   try {
     const state = await api("GET", "/chat");
     $("welcome").hidden = true;
     $("app").hidden = $("nav").hidden = false;
     $("log").replaceChildren();
-    if (!state.messages.length) add(el("div", "Hi! What would you like to eat?", "bubble"));
+    if (!state.messages.length) greet(state.order?.usual_dishes?.[0]);
     for (const m of state.messages) add(el("div", m.text, m.role === "user" ? "bubble user" : "bubble"));
     showCart(state.cart);
     showPreview(state.preview);

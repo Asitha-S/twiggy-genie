@@ -254,3 +254,32 @@ def test_other_users_orders_are_invisible(ready, make_user):
         assert orders.list_orders(db, stranger, NOW) == []
         for call in (orders.track_order, orders.cancel_order):
             assert error(call, db, stranger, order_id, NOW).code == "NOT_FOUND"
+
+
+def test_usual_dishes_are_the_ones_ordered_most(make_user):
+    def buy(user_id, dish_id, cancel=False):
+        fill(user_id, dish_id)
+        order = place(user_id, preview(user_id)["confirmation_id"])
+        if cancel:
+            with transaction() as db:
+                orders.cancel_order(db, user_id, order["order_id"], NOW)
+
+    def usual(user_id):
+        with transaction() as db:
+            return [
+                (d["dish_id"], d["times_ordered"])
+                for d in orders.track_order(db, user_id, now=NOW)["usual_dishes"]
+            ]
+
+    user_id, other = make_user(), make_user()
+    buy(other, "SWEET")
+    for dish_id in ("PLAIN", "PANEER", "CHICKEN", "PANEER"):
+        buy(user_id, dish_id)
+    buy(user_id, "FISH", cancel=True)
+    assert usual(user_id) == [("PANEER", 2), ("CHICKEN", 1), ("PLAIN", 1)]
+    # A dish the user may no longer order is never offered again.
+    with transaction() as db:
+        auth.update_profile(
+            db, user_id, diet="veg", allergens=["dairy"], city="Alpha", budget=None, address_line=""
+        )
+    assert usual(user_id) == [("PLAIN", 1)]
