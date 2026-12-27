@@ -32,7 +32,7 @@ class ChatLLM:
         self.http = httpx.AsyncClient(
             base_url=settings.llm_base_url.rstrip("/") + "/",
             headers={"Authorization": f"Bearer {settings.llm_api_key}"},
-            timeout=25,  # a normal answer takes under 10 seconds
+            timeout=12,  # normal calls finish well within this, and a stalled call never answers
             transport=transport,
         )
 
