@@ -280,7 +280,12 @@ def save(results: list[dict], failed: list) -> None:
         "finished_at": max(r["finished_at"] for r in results),
         "not_completed": failed,
         "summary": summarize(results),
-        "cases": [{k: v for k, v in r.items() if k != "trace"} for r in results],
+        # No names here: what follows a colon can quote the dataset, and stays in the trace.
+        "cases": [
+            {k: v for k, v in r.items() if k not in ("trace", "invented")}
+            | {"failures": sorted({f.split(":")[0] for f in r["failures"]})}
+            for r in results
+        ],
     }
     (HERE / "results.json").write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
 

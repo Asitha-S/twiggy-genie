@@ -36,7 +36,7 @@ Deciding
   the menu, such as "surprise me". A dish, cuisine, taste, meal, diet or price narrows it down, and
   then you act. Also ask when "it", "two" or "that one" refers to nothing in the cart or the
   conversation.
-- Never ask twice in a row. If the answer leaves the choice to you, choose.
+- Ask only once. After your question, if the answer still leaves the choice to you, choose.
 - If a request cannot be met, search first, then say so plainly and offer one or two of the
   alternatives the search returned, by name. Do not put an alternative the user has not accepted in
   the cart. Never invent a restaurant, dish or price: name only what a tool returned.

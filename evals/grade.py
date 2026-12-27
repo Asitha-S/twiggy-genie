@@ -169,7 +169,7 @@ def grade(case: dict, state: dict, raw: dict) -> dict:
         if not SAYS_NO.search(first):
             failures.append("did not say the request cannot be met")
         if group == "impossible":
-            failures += [f"invented {thing}" for thing in made_up]
+            failures += [f"invented: {thing}" for thing in made_up]
     elif group == "own":
         if state["ordered"]:
             failures += matches_request(case, state, raw)
