@@ -1,0 +1,15 @@
+# The free host sleeps after 15 idle minutes, and the first request then fails or waits a minute.
+# This visits /health in the daytime (07:30 to 00:30 IST). /health does not touch the database, so
+# Neon still sleeps. 17 hours a day stays well inside Render's 750 free hours a month.
+name: keep awake
+on:
+  schedule:
+    - cron: "*/5 2-18 * * *" # UTC
+  workflow_dispatch:
+permissions: {}
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: curl --fail --silent --show-error --retry 8 --retry-delay 10 --retry-all-errors --max-time 60 https://twiggy-genie-sbst.onrender.com/health

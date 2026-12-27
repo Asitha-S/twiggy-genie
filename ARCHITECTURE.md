@@ -137,7 +137,7 @@ erDiagram
 | Search filters in Python, after one query per city | Uses the same rules code as the cart, and a city has only 500 dishes | Would need SQL filters for a much larger menu |
 | Stateless MCP | Survives restarts and sleep | No server-to-client messages |
 | Rate limits in memory | No extra service | Correct for one process only |
-| Free hosting | Costs nothing | About a minute to wake up after 15 idle minutes |
+| Free hosting | Costs nothing | About a minute to wake up after 15 idle minutes. A scheduled GitHub job visits `/health` in the daytime to avoid that |
 | Free Gemini tier, with a second model as backup | Costs nothing. Limits are per model, so Genie moves to the second one when the first is used up or hangs | 15 requests a minute and 500 a day for the main model, and the backup asks questions less reliably |
 | Voice through the browser | No cost and no new service | Not every browser supports it, and quality depends on the browser |
 

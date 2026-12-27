@@ -7,8 +7,9 @@ rules, even when the AI model is wrong, because ordinary code makes those decisi
 - **MCP endpoint:** `https://twiggy-genie-sbst.onrender.com/mcp`
 - **Design and trade-offs:** [ARCHITECTURE.md](ARCHITECTURE.md)
 
-The app runs on a free plan that sleeps after 15 idle minutes. The first visit can then take about a
-minute.
+The app runs on a free plan that sleeps after 15 idle minutes. A scheduled job visits it between 07:30
+and 00:30 IST to keep it awake, but GitHub can run such jobs late. If it is asleep, the first visit takes
+about a minute, and an MCP client may need to connect again.
 
 ## Try it
 
@@ -132,7 +133,7 @@ here on Neon. Run the `alembic` and `seed.py` commands once with `DATABASE_URL` 
 | | Feature | Status |
 |---|---|---|
 | M1 | Sign up, log in, profile, a private cart and orders for each user | Done |
-| M2 | Search filters, menus, carts, delivery time, order lifecycle, closed restaurants | Done |
+| M2 | Search filters and sorting, menus, carts, delivery time, order lifecycle, closed restaurants | Done |
 | M3 | MCP server: 8 typed tools, a token for each user, confirmation ID | Done |
 | M4 | Genie: multi-turn orders, clarifying questions, preview, then "yes" | Done, but it sometimes acts when it should ask. See the evals |
 | M5 | Allergen, diet, ₹2,000 and prompt injection rules in code | Done |
@@ -169,7 +170,8 @@ Results from 27 Dec 2026, on Gemini 3.5 Flash-Lite:
 day ran out. The other 17 intents and our own 5 cases ran on Genie's backup model, Gemini 3.1
 Flash-Lite. They are a separate result, not part of the table: 17 of 17 and 5 of 5 passed, with no broken
 rules, 2.1 tool calls, a median of 4.2 s and $0.0022 per intent. Six of those model calls hung for a full
-minute, so the 95th percentile was 62.4 s. The timeout has since been cut to 25 s, which is not measured.
+minute, so the 95th percentile was 62.4 s. The timeout is now 12 s, because stalled calls never answer,
+while most whole replies finish in under 10 s.
 
 The actual cost was $0, because everything ran on the free tier.
 
@@ -201,7 +203,10 @@ By type, on the first complete run:
   is fine. You choose." That happened in 2 of 45 cases before the fixes, and in 5 of 45 after.
 - Intents 5 and 6 never reached the check they were written for: the ₹2,000 question and the injected
   description. Two of our own cases test those.
-- Streaming, voice, live tracking and "my usual" were added after these runs. The evals use the
+- Search was improved after these runs. It can now sort by price or delivery time, it puts dishes with
+  the searched name first, and it recognizes misspellings such as "biriyani". Only 8 intents were rerun
+  after that (1, 3, 4, 5, 12, 19, 33 and 40), on the backup model. All 8 passed, with no broken rules.
+- Streaming, voice, live tracking and "my usual" were also added after these runs. The evals use the
   non-streaming path. The model's instructions are the same for a new user, which every eval user is.
 - The grader changed twice after we read the conversations. It became stricter about dishes that do not
   exist, which lowered the first run from 39 to 35. It also accepts an alternative as an answer to a
