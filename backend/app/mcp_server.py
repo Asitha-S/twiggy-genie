@@ -89,6 +89,10 @@ def search_restaurants(
     max_eta_minutes: Annotated[int | None, Field(ge=0)] = None,
     min_spice: Spice = None,
     max_spice: Spice = None,
+    sort_by: Annotated[
+        Literal["rating", "price", "eta"],
+        Field(description="price: cheapest first. eta: fastest first. rating: best rated first."),
+    ] = "rating",
     limit: Annotated[int, Field(ge=1, le=20)] = 5,
 ) -> Annotated[CallToolResult, SearchOut]:
     """Find open restaurants in the user's city, each with up to 3 dishes the user may order.
@@ -98,8 +102,9 @@ def search_restaurants(
     alternatives lists the closest dishes the user may order, with the filters each one misses. If
     one still fits what the user asked for, use it. Otherwise say honestly that there was no match,
     and suggest only dishes from that list. max_price is for one dish. Delivery costs extra, so
-    check a total limit against preview_order. For "spicy" use min_spice 3. Do not use this to list
-    one restaurant's full menu: use get_menu.
+    check a total limit against preview_order. For "spicy" use min_spice 3. For "cheapest" or
+    "fastest" use sort_by. A restaurant can match by its own name alone, so read the dish names. Do
+    not use this to list one restaurant's full menu: use get_menu.
     """
     return run(
         search.search_restaurants,
@@ -111,6 +116,7 @@ def search_restaurants(
         max_eta_minutes=max_eta_minutes,
         min_spice=min_spice,
         max_spice=max_spice,
+        sort_by=sort_by,
         limit=limit,
     )
 

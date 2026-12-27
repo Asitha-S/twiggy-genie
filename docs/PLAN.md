@@ -74,7 +74,7 @@ Fixed by the brief: tool names, `/mcp`, `/api/eval/token`, the confirmation ID r
 
 | Tool | Main inputs | Returns |
 |---|---|---|
-| `search_restaurants` | query, cuisine, veg_only, max_price, min_rating, max_eta_minutes, min_spice, max_spice, limit | restaurants with ETA, open status and up to 3 allowed matching dishes |
+| `search_restaurants` | query, cuisine, veg_only, max_price, min_rating, max_eta_minutes, min_spice, max_spice, sort_by, limit | restaurants with ETA, open status and up to 3 allowed matching dishes |
 | `get_menu` | restaurant_id, query, max_price | allowed dishes, plus a count of blocked dishes by reason |
 | `add_to_cart` | dish_id, quantity, mode (`add` or `set`), replace_cart | full cart |
 | `view_cart` | none | items, fees, total, warnings |

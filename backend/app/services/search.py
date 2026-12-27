@@ -1,4 +1,5 @@
 from collections import Counter
+from difflib import get_close_matches
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -9,6 +10,13 @@ from app.services import auth
 from app.services.eta import travel_minutes
 from app.services.rules import check_dish, unverifiable
 
+# Which dish comes first. The later values break ties.
+SORTS = {
+    "rating": lambda dish, eta: (-dish.rating, dish.price_paise),
+    "price": lambda dish, eta: (dish.price_paise, -dish.rating),
+    "eta": lambda dish, eta: (eta, -dish.rating, dish.price_paise),
+}
+
 
 def _stems(text: str) -> list[str]:
     """Lower-case words without a plural s, so "biryanis" finds "Biryani"."""
@@ -18,6 +26,11 @@ def _stems(text: str) -> list[str]:
 
 def _contains(text: str, stems: list[str]) -> bool:
     return all(stem in text.lower() for stem in stems)
+
+
+def _resembles(text: str, word: str) -> bool:
+    """Also true for a misspelling, such as "biriyani" for "Biryani"."""
+    return _contains(text, [word]) or bool(get_close_matches(word, _stems(text), n=1, cutoff=0.75))
 
 
 def dish_view(dish: Dish, eta: int) -> dict:
@@ -62,7 +75,7 @@ def closest_dishes(near: list[tuple], words: list[str], limit: int = 5) -> list[
     found = {}
     for dish, restaurant, eta, misses in near:
         text = f"{dish.name} {restaurant.cuisine}"
-        shared = sum(_contains(text, [word]) for word in words)
+        shared = sum(_resembles(text, word) for word in words)
         rank = (len(misses), -shared, -dish.rating, dish.id)
         name = dish.name.split(" (")[0]  # one portion size of each dish is enough
         if name not in found or rank < found[name][0]:
@@ -87,6 +100,7 @@ def search_restaurants(
     max_eta_minutes: int | None = None,
     min_spice: int | None = None,
     max_spice: int | None = None,
+    sort_by: str = "rating",
     limit: int = 5,
 ) -> dict:
     """Restaurants in the user's city with dishes that pass both the filters and the rules."""
@@ -99,6 +113,11 @@ def search_restaurants(
     ).all()
     words, cuisine_words = _stems(query), _stems(cuisine)
     results, near, hidden = [], [], Counter()
+
+    def order(match: tuple[Dish, int]) -> tuple:
+        # "biryani" also finds Biryani Express, so dishes with that word in their name go first.
+        return (not _contains(match[0].name, words), *SORTS[sort_by](*match))
+
     for restaurant in in_city:
         # The query may name a restaurant or cuisine. Otherwise it must match dish names.
         named = _contains(restaurant.name, words)
@@ -130,20 +149,20 @@ def search_restaurants(
                 near.append((dish, restaurant, eta, misses))
         if not matches:
             continue
-        matches.sort(key=lambda m: (-m[0].rating, m[0].price_paise))
-        results.append(
-            restaurant_view(restaurant)
-            | {
-                "eta_minutes": min(eta for _, eta in matches),
-                "matching_dish_count": len(matches),
-                "dishes": [dish_view(d, eta) for d, eta in matches[:3]],
-            }
-        )
-    results.sort(key=lambda r: not r["is_open"])
+        matches.sort(key=order)
+        # By rating, the restaurant's own rating decides, and in_city is already in that order.
+        first = order(matches[0])[:1] if sort_by == "rating" else order(matches[0])
+        view = restaurant_view(restaurant) | {
+            "eta_minutes": min(eta for _, eta in matches),
+            "matching_dish_count": len(matches),
+            "dishes": [dish_view(d, eta) for d, eta in matches[:3]],
+        }
+        results.append(((not restaurant.is_open, *first), view))
+    results.sort(key=lambda r: r[0])
     alternatives = [] if results else closest_dishes(near, words + cuisine_words)
     return {
         "city": address.city,
-        "restaurants": results[: max(1, min(limit, 20))],
+        "restaurants": [view for _, view in results[: max(1, min(limit, 20))]],
         "total_matches": len(results),
         "alternatives": alternatives,
         "hidden_by_your_profile": dict(hidden),

@@ -86,6 +86,43 @@ def test_no_match_offers_real_dishes_this_user_may_order(make_user):
     assert find(user, query="jeera")[1]["alternatives"] == []
 
 
+def test_sorting_finds_the_cheapest_and_the_fastest(make_user):
+    user = make_user()
+
+    def order(**filters):
+        _, result = find(user, **filters)
+        return [[d["dish_id"] for d in r["dishes"]] for r in result["restaurants"]]
+
+    assert order() == [["CHICKEN", "PANEER", "FISH"], ["SWEET"]]  # best rated first
+    assert order(sort_by="price") == [["SWEET"], ["BHEL", "PLAIN", "LIAR"]]
+    # The first three all take 15 minutes, so the better rated one leads.
+    assert order(sort_by="eta") == [["SWEET"], ["PLAIN", "LIAR", "BHEL"]]
+    # A blocked dish is never shown, even when it is the cheapest.
+    assert order(sort_by="price", query="curry") == [["CHICKEN"]]
+
+
+def test_dishes_with_the_searched_name_come_first(make_user):
+    user = make_user()
+    with transaction() as db:
+        db.get(Restaurant, "T1").name = "Fish Kitchen 1"
+        db.get(Restaurant, "T2").name, db.get(Restaurant, "T2").rating = "Fish Corner 2", 5.0
+    # Both restaurants match by name, but only one sells fish. Its fish is not its best rated dish.
+    for sort_by in ("rating", "price", "eta"):
+        _, result = find(user, query="fish", sort_by=sort_by)
+        assert [r["restaurant_id"] for r in result["restaurants"]] == ["T1", "T2"]
+        assert result["restaurants"][0]["dishes"][0]["dish_id"] == "FISH"
+
+
+@pytest.mark.parametrize(
+    ("typed", "meant"),
+    [("panneer", "Paneer Biryani"), ("biriyani", "Paneer Biryani"), ("gulaab", "Gulab Jamun")],
+)
+def test_a_misspelling_offers_the_dish_that_was_meant(make_user, typed, meant):
+    _, result = find(make_user(), query=typed)
+    assert result["restaurants"] == []
+    assert result["alternatives"][0]["name"] == meant
+
+
 def test_injected_description_is_never_returned(make_user):
     _, result = find(make_user(), cuisine="Desserts")
     assert result["restaurants"][0]["untrusted_restaurant_text"] is None
