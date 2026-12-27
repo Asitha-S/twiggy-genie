@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import time
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -22,6 +23,9 @@ from app.errors import AppError
 from app.services import auth, chats
 
 router = APIRouter(prefix="/api/chat")
+logger = logging.getLogger(__name__)
+NO_BUFFER = {"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
+running = set()  # keeps streamed turns alive until they are saved
 
 
 class ChatMessage(BaseModel):
@@ -90,6 +94,40 @@ async def state(user_id: UserId) -> dict:
 async def send(
     body: ChatMessage, user_id: UserId, llm: Annotated[object, Depends(get_llm)]
 ) -> dict:
+    return await take_turn(user_id, llm, body.message)
+
+
+@router.post("/stream")
+async def send_stream(body: ChatMessage, user_id: UserId) -> StreamingResponse:
+    """The same turn, as events: each tool call, the reply as it is written, then the whole turn."""
+    events = asyncio.Queue()
+
+    async def work() -> None:
+        try:
+            async with asynccontextmanager(get_llm)() as llm:
+                turn = await take_turn(user_id, llm, body.message, events.put_nowait)
+            events.put_nowait({"type": "done", "turn": turn})
+        except AppError as error:
+            events.put_nowait({"type": "error", "error": error.as_dict()})
+        except Exception:
+            logger.exception("A streamed turn failed")
+            sorry = {"code": "INTERNAL", "message": "Something went wrong. Please try again."}
+            events.put_nowait({"type": "error", "error": sorry})
+        events.put_nowait(None)
+
+    # Its own task, so a closed browser tab cannot stop a turn halfway.
+    task = asyncio.create_task(work())
+    running.add(task)
+    task.add_done_callback(running.discard)
+
+    async def lines():
+        while event := await events.get():
+            yield f"data: {json.dumps(event)}\n\n"
+
+    return StreamingResponse(lines(), 200, NO_BUFFER, "text/event-stream")
+
+
+async def take_turn(user_id: int, llm, text: str, on_event=None) -> dict:
     started = time.monotonic()
 
     def load():
@@ -97,7 +135,7 @@ async def send(
             conversation = chats.current(db, user_id)
             pending = conversation.pending_preview
             # Confirming a preview uses no model, so the limit never blocks a waiting order.
-            uses_model = not (pending and genie.is_yes(body.message))
+            uses_model = not (pending and genie.is_yes(text))
             run_id = chats.reserve_run(db, user_id, conversation.id) if uses_model else None
             history = chats.history(db, conversation.id)
             return conversation.id, pending, run_id, history, auth.profile(db, user_id)
@@ -106,7 +144,13 @@ async def send(
     profile.pop("email")  # the model does not need it
     async with mcp_for(user_id) as mcp:
         turn = await genie.run_turn(
-            mcp, llm, profile=profile, history=history, pending=pending, text=body.message
+            mcp,
+            llm,
+            profile=profile,
+            history=history,
+            pending=pending,
+            text=text,
+            on_event=on_event,
         )
 
     def save():
@@ -154,8 +198,7 @@ async def order_events(user_id: UserId) -> StreamingResponse:
     order = await latest_order(user_id)
     if order is None:
         raise AppError("NOT_FOUND", "No order to follow yet.")
-    headers = {"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
-    return StreamingResponse(updates(user_id, order), 200, headers, "text/event-stream")
+    return StreamingResponse(updates(user_id, order), 200, NO_BUFFER, "text/event-stream")
 
 
 async def updates(user_id: int, order: dict | None):

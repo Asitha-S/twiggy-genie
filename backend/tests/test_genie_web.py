@@ -205,3 +205,79 @@ def test_order_updates_need_a_login_and_an_order(web, live_server):
     http, _ = web
     assert httpx.get(f"{live_server}/api/chat/order/events").status_code == 401
     assert http.get("/api/chat/order/events").status_code == 404
+
+
+# Streaming
+
+
+def stream(http, text):
+    with http.stream("POST", "/api/chat/stream", json={"message": text}) as response:
+        assert response.status_code == 200
+        lines = [line for line in response.iter_lines() if line.startswith("data: ")]
+    return [json.loads(line.removeprefix("data: ")) for line in lines]
+
+
+@pytest.fixture
+def script(web, monkeypatch):
+    def use(*steps):
+        monkeypatch.setattr("app.api.chat.ChatLLM", lambda: FakeLLM(*steps))
+        return web[0]
+
+    return use
+
+
+def test_stream_shows_tools_then_text_then_the_whole_turn(script):
+    events = stream(script(PREVIEW, "Shall I order it?"), "paneer biryani")
+    assert [e["type"] for e in events] == ["tool", "tool", "text", "text", "text", "text", "done"]
+    assert [e["call"]["tool"] for e in events[:2]] == ["add_to_cart", "preview_order"]
+    done = events[-1]["turn"]
+    assert (done["reply"], done["preview"]["total_rupees"]) == ("Shall I order it?", 320)
+    assert "confirmation_id" not in json.dumps(events)
+    # A yes places the order the same way, and the conversation was saved.
+    assert stream(script(), "yes")[-1]["turn"]["order"]["status"] == "PLACED"
+    assert len(script().get("/api/chat").json()["messages"]) == 4
+
+
+def test_stream_reports_a_limit_as_an_event(script, monkeypatch):
+    monkeypatch.setattr(settings, "genie_turns_per_user", 0)
+    [event] = stream(script("never used"), "hi")
+    assert (event["type"], event["error"]["code"]) == ("error", "DAILY_LIMIT")
+
+
+def test_stream_needs_a_login(live_server):
+    response = httpx.post(f"{live_server}/api/chat/stream", json={"message": "hi"})
+    assert response.status_code == 401
+
+
+def chunks(*deltas, usage=None):
+    lines = [json.dumps({"choices": [{"delta": d}]}) for d in deltas]
+    lines.append(json.dumps({"choices": [], "usage": usage or {}}))
+    return "".join(f"data: {line}\n\n" for line in [*lines, "[DONE]"])
+
+
+def test_adapter_streams_text(monkeypatch):
+    monkeypatch.setattr("asyncio.sleep", _no_sleep)
+    body = chunks({"content": "Hel"}, {"content": "lo"}, usage={"prompt_tokens": 7})
+    left, heard = [httpx.Response(503), httpx.Response(200, text=body)], []
+    llm = ChatLLM(httpx.MockTransport(lambda _: left.pop(0)), use_backup=False)
+    reply = asyncio.run(llm.complete([], [], heard.append))
+    assert (reply.message["content"], reply.input_tokens) == ("Hello", 7)
+    assert heard == [None, "Hel", "lo"]  # None means: forget the text so far, I am trying again
+
+
+def test_adapter_streams_tool_calls_whole(monkeypatch):
+    def part(**function):
+        return {"index": 0, "function": function}
+
+    first = {"id": "a", "extra_content": {"signature": "s"}} | part(name="one", arguments='{"x"')
+    second = {"id": "b"} | part(name="two", arguments="{}")
+    body = chunks(
+        {"tool_calls": [first]}, {"tool_calls": [part(arguments=": 1}")]}, {"tool_calls": [second]}
+    )
+    llm = ChatLLM(httpx.MockTransport(lambda _: httpx.Response(200, text=body)))
+    calls = asyncio.run(llm.complete([], [], lambda _: None)).message["tool_calls"]
+    assert [(c["id"], c["function"]) for c in calls] == [
+        ("a", {"name": "one", "arguments": '{"x": 1}'}),
+        ("b", {"name": "two", "arguments": "{}"}),
+    ]
+    assert calls[0]["extra_content"] == {"signature": "s"}  # Gemini needs this back

@@ -26,8 +26,39 @@ async function api(method, path, body) {
   }
   const data = response.status === 204 ? null : await response.json().catch(() => ({}));
   if (response.ok) return data;
+  throw problem(data, response.status);
+}
+
+function problem(data, status) {
   const message = data.message || "Please check what you entered and try again.";
-  throw { status: response.status, message: [message, data.hint].filter(Boolean).join(" ") };
+  return { status, message: [message, data.hint].filter(Boolean).join(" ") };
+}
+
+// Send a message and pass on each event as it arrives. Returns the finished turn.
+async function streamTurn(text, onEvent) {
+  try {
+    const response = await fetch("/api/chat/stream", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: text }),
+    });
+    if (!response.ok) throw problem(await response.json().catch(() => ({})), response.status);
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    for (let part = await reader.read(); !part.done; part = await reader.read()) {
+      const lines = (buffer + part.value).split("\n\n");
+      buffer = lines.pop();
+      for (const line of lines) {
+        const event = JSON.parse(line.replace(/^data: /, ""));
+        if (event.type === "done") return event.turn;
+        if (event.type === "error") throw problem(event.error);
+        onEvent(event);
+      }
+    }
+  } catch (error) {
+    if (!(error instanceof Error)) throw error; // one of ours, with a message for the user
+  }
+  throw { message: "The connection dropped. Reload the page to see where your order stands." };
 }
 
 // Login, signup and profile share one form.
@@ -202,9 +233,9 @@ function followOrder(order) {
   };
 }
 
-function showTrace(trace) {
-  if (!trace.length) return;
+function traceBox(trace, open = false) {
   const box = el("details", undefined, "trace");
+  box.open = open;
   box.append(el("summary", `${trace.length} tool call${trace.length > 1 ? "s" : ""}`));
   const list = el("ol");
   for (const call of trace) {
@@ -212,7 +243,7 @@ function showTrace(trace) {
     list.append(el("li", `${call.tool}(${args}) → ${call.result}`, call.ok ? "" : "failed"));
   }
   box.append(list);
-  add(box);
+  return box;
 }
 
 async function send(text, spoken = false) {
@@ -221,11 +252,28 @@ async function send(text, spoken = false) {
   $("send").disabled = true;
   document.querySelectorAll(".card button").forEach((b) => (b.disabled = true));
   add(el("div", text, "bubble user"));
-  const waiting = add(el("div", "Genie is working on it…", "bubble"));
+  const working = "Genie is working on it…";
+  const waiting = add(el("div", working, "bubble"));
+  const trace = [];
+  let steps = el("div");
+  let reply = "";
+  waiting.before(steps);
+  $("log").setAttribute("aria-busy", "true"); // screen readers wait for the finished reply
   try {
-    const turn = await api("POST", "/chat", { message: text });
+    const turn = await streamTurn(text, (event) => {
+      if (event.type === "tool") {
+        trace.push(event.call);
+        const box = traceBox(trace, true);
+        steps.replaceWith(box);
+        steps = box;
+      }
+      reply = event.type === "tool" || event.text === null ? "" : reply + event.text;
+      waiting.textContent = reply || working;
+      scrollToEnd();
+    });
     waiting.remove();
-    showTrace(turn.trace);
+    steps.remove();
+    if (turn.trace.length) add(traceBox(turn.trace));
     add(el("div", turn.reply, "bubble"));
     showCart(turn.cart);
     showPreview(turn.preview);
@@ -235,11 +283,13 @@ async function send(text, spoken = false) {
     if (spoken) speak(turn.reply);
   } catch (error) {
     waiting.remove();
+    steps.remove();
     if (error.status === 401) return showForm("login");
     add(el("div", error.message, "bubble problem"));
     document.querySelectorAll(".card button").forEach((b) => (b.disabled = false));
   } finally {
     $("send").disabled = false;
+    $("log").removeAttribute("aria-busy");
   }
 }
 

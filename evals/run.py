@@ -50,7 +50,7 @@ class SlowLLM(ChatLLM):
         super().__init__(tries=1, use_backup=False)  # one model per report
         self.waited, self.failed, self.requests = 0.0, "", 0
 
-    async def complete(self, messages, tools):
+    async def complete(self, messages, tools, on_text=None):
         for attempt in range(5):
             started = time.monotonic()
             slot = max(started, SlowLLM.next_slot)

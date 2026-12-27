@@ -1,6 +1,7 @@
 """One small adapter for any OpenAI-compatible chat API. Provider and model come from env vars."""
 
 import asyncio
+import json
 import logging
 from dataclasses import dataclass
 
@@ -35,8 +36,11 @@ class ChatLLM:
             transport=transport,
         )
 
-    async def complete(self, messages: list[dict], tools: list[dict]) -> Reply:
+    async def complete(self, messages: list[dict], tools: list[dict], on_text=None) -> Reply:
+        """Ask the model. With on_text, stream: it gets each new piece of text, or None to start over."""
         body = {"messages": messages, "temperature": 0}
+        if on_text:
+            body |= {"stream": True, "stream_options": {"include_usage": True}}
         if tools:
             body["tools"] = tools
         problem = ""
@@ -46,21 +50,49 @@ class ChatLLM:
                 self.model = self.backup
             elif attempt:
                 await asyncio.sleep(2**attempt)
+            if attempt and on_text:
+                on_text(None)
+            request = body | {"model": self.model}
             try:
-                response = await self.http.post(
-                    "chat/completions", json=body | {"model": self.model}
-                )
-            except httpx.HTTPError as error:
+                async with self.http.stream("POST", "chat/completions", json=request) as response:
+                    if response.status_code == 200 and on_text:
+                        return self._read(await self._collect(response, on_text))
+                    if response.status_code == 200:
+                        return self._read(json.loads(await response.aread()))
+            except (httpx.HTTPError, ValueError) as error:
                 problem = type(error).__name__
                 continue
-            if response.status_code == 200:
-                return self._read(response.json())
             problem = f"HTTP {response.status_code}"
             if response.status_code != 429 and response.status_code < 500:
                 break  # trying again cannot fix a bad request or a bad key
         # Only the kind of problem. The full error text can contain the API key.
         logger.warning("Model call failed: %s", problem)
         raise LLMError(problem)
+
+    @staticmethod
+    async def _collect(response: httpx.Response, on_text) -> dict:
+        """Put a streamed answer back together, in the shape of a normal one."""
+        text, calls, usage = "", [], {}
+        async for line in response.aiter_lines():
+            if not line.startswith("data:") or line.endswith("[DONE]"):
+                continue
+            chunk = json.loads(line.removeprefix("data:"))
+            usage = chunk.get("usage") or usage
+            for choice in chunk.get("choices") or []:
+                delta = choice.get("delta") or {}
+                if delta.get("content"):
+                    text += delta["content"]
+                    on_text(delta["content"])
+                for part in delta.get("tool_calls") or []:
+                    function = part.get("function") or {}
+                    if function.get("name"):  # a name starts a new call, the rest are arguments
+                        rest = {k: v for k, v in part.items() if k != "index"}
+                        calls.append(
+                            rest | {"function": {"name": function["name"], "arguments": ""}}
+                        )
+                    calls[-1]["function"]["arguments"] += function.get("arguments") or ""
+        message = {"content": text, "tool_calls": calls}
+        return {"choices": [{"message": message}], "usage": usage}
 
     @staticmethod
     def _read(data: dict) -> Reply:

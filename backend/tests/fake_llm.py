@@ -17,13 +17,16 @@ class FakeLLM:
         self.seen = []  # the messages sent on each request
         self.tools = []
 
-    async def complete(self, messages, tools):
+    async def complete(self, messages, tools, on_text=None):
         self.seen.append(messages)
         self.tools = tools
         step = self.steps.pop(0)
         if isinstance(step, Exception):
             raise step
         if isinstance(step, str):
+            if on_text:
+                for word in step.split(" "):
+                    on_text(word + " ")
             return Reply({"role": "assistant", "content": step}, 10, 5)
         calls = [
             {"id": f"c{len(self.seen)}-{i}", "type": "function", "function": f}

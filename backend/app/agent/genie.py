@@ -7,6 +7,7 @@ preview was shown and the user's next message is a clear yes.
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from app.agent.llm import LLMError
@@ -74,6 +75,13 @@ class Turn:
     input_tokens: int = 0
     output_tokens: int = 0
     cost_usd: float | None = None
+    on_event: Callable[[dict], None] | None = None  # told about each tool call and piece of text
+
+    def add_call(self, tool: str, arguments: dict, ok: bool, data: dict) -> None:
+        call = {"tool": tool, "arguments": arguments, "ok": ok, "result": summarize(tool, ok, data)}
+        self.trace.append(call)
+        if self.on_event:
+            self.on_event({"type": "tool", "call": call})
 
 
 def is_yes(text: str) -> bool:
@@ -103,14 +111,7 @@ def tool_specs(tools) -> list[dict]:
 
 async def _call(turn: Turn, mcp, name: str, arguments: dict) -> tuple[bool, dict]:
     ok, data = await mcp.call(name, arguments)
-    turn.trace.append(
-        {
-            "tool": name,
-            "arguments": {k: v for k, v in arguments.items() if k != "confirmation_id"},
-            "ok": ok,
-            "result": summarize(name, ok, data),
-        }
-    )
+    turn.add_call(name, {k: v for k, v in arguments.items() if k != "confirmation_id"}, ok, data)
     return ok, data
 
 
@@ -129,9 +130,9 @@ def summarize(name: str, ok: bool, data: dict) -> str:
 
 
 async def run_turn(
-    mcp, llm, *, profile: dict, history: list[dict], pending: dict | None, text: str
+    mcp, llm, *, profile: dict, history: list[dict], pending: dict | None, text: str, on_event=None
 ) -> Turn:
-    turn = Turn(preview=pending, messages=[{"role": "user", "content": text}])
+    turn = Turn(preview=pending, messages=[{"role": "user", "content": text}], on_event=on_event)
     if pending and is_yes(text):
         await _confirm(turn, mcp)
     else:
@@ -190,11 +191,13 @@ async def _think(turn: Turn, mcp, llm, profile: dict, history: list[dict]) -> No
         "content": f"{PROMPT}\n\nCurrent state, from the server:\n{json.dumps(context)}",
     }
     specs = tool_specs(await mcp.tools())
+    on_event = turn.on_event
+    on_text = (lambda text: on_event({"type": "text", "text": text})) if on_event else None
     calls_made = 0
     while True:
         out_of_calls = calls_made >= MAX_TOOL_CALLS
         reply = await llm.complete(
-            [system, *recent(history), *turn.messages], [] if out_of_calls else specs
+            [system, *recent(history), *turn.messages], [] if out_of_calls else specs, on_text
         )
         turn.input_tokens += reply.input_tokens
         turn.output_tokens += reply.output_tokens
@@ -233,9 +236,7 @@ async def _model_call(turn: Turn, mcp, function: dict, number: int) -> dict:
             "code": "NEEDS_USER_CONFIRMATION",
             "message": "Not placed. Only the user can confirm, after seeing a preview.",
         }
-        turn.trace.append(
-            {"tool": name, "arguments": {}, "ok": False, "result": summarize(name, False, data)}
-        )
+        turn.add_call(name, {}, False, data)
         return data
     ok, data = await _call(turn, mcp, name, arguments)
     if ok and name == "add_to_cart":
