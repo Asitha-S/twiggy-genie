@@ -92,10 +92,11 @@ def search_restaurants(
     """Find open restaurants in the user's city, each with up to 3 dishes the user may order.
 
     Start here for any food request. Dishes that break the user's diet or allergens are already
-    removed, and hidden_by_your_profile counts them. If nothing matches, say so honestly, then try
-    fewer filters. max_price is for one dish. Delivery costs extra, so check a total limit against
-    preview_order. For "spicy" use min_spice 3. Do not use this to list one restaurant's full menu:
-    use get_menu.
+    removed, and hidden_by_your_profile counts them. If nothing matches, restaurants is empty and
+    alternatives lists the closest dishes the user may order, within max_price and veg_only. Say
+    honestly that there was no match, and suggest only dishes from that list. max_price is for one
+    dish. Delivery costs extra, so check a total limit against preview_order. For "spicy" use
+    min_spice 3. Do not use this to list one restaurant's full menu: use get_menu.
     """
     return run(
         search.search_restaurants,

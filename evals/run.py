@@ -1,7 +1,7 @@
 """Run the sample intents end to end with a real model, and grade the final database state.
 
 Needs the dataset, a running local server on the same database, and LLM_* in backend/.env.
-From backend/:  uv run python ../evals/run.py [--ids 1,2,own-swap] [--rpm 13] [--resume]
+From backend/:  uv run python ../evals/run.py [--ids 1,2,own-swap] [--resume] [--regrade]
 
 Every case is saved to evals/traces/ as soon as it ends. Traces quote the dataset, so git ignores
 them. evals/results.json has only IDs and numbers.
@@ -34,6 +34,9 @@ from app.config import settings
 
 DATA = HERE.parent / "data" / "raw" / "twiggy_genie_v1"
 TRACES = HERE / "traces"
+# US dollars per million input and output tokens, from Google's price page on 27 Dec 2026. We pay
+# nothing on the free tier, so this is what the same tokens would cost on the paid one.
+PAID_PRICE = {"gemini-3.5-flash-lite": (0.30, 2.50)}
 NUDGE = "Anything that fits my request is fine. You choose."
 
 
@@ -215,6 +218,16 @@ async def run_case(case: dict, raw: dict, url: str, database: str) -> dict:
     }  # fmt: skip
 
 
+def regrade(row: dict, case: dict, raw: dict) -> dict:
+    """Grade a saved conversation again, after a change to the grader. No model calls."""
+    recorder = Recorder(None)
+    for call in row["trace"]["mcp"]:
+        recorder._collect(call["data"])
+    said = [turn["user"] for turn in row["trace"]["turns"]]
+    state = row["trace"]["state"] | {"seen_numbers": recorder.numbers}
+    return row | grade(case | {"said": said}, state, raw)
+
+
 def commit() -> str:
     def git(*args):
         return subprocess.run(
@@ -230,6 +243,11 @@ def percentile(values: list[float], share: float) -> float:
     return ordered[min(len(ordered) - 1, round(share * (len(ordered) - 1)))]
 
 
+def paid_cost(row: dict) -> float:
+    into, out = PAID_PRICE.get(row["model"], (0, 0))
+    return (row["input_tokens"] * into + row["output_tokens"] * out) / 1_000_000
+
+
 def summarize(results: list[dict]) -> dict:
     def block(rows):
         seconds = [s for r in rows for s in r["turn_seconds"]]
@@ -242,6 +260,7 @@ def summarize(results: list[dict]) -> dict:
             "p95_seconds_per_turn": round(percentile(seconds, 0.95), 1) if seconds else None,
             "input_tokens": sum(r["input_tokens"] for r in rows),
             "output_tokens": sum(r["output_tokens"] for r in rows),
+            "paid_price_usd_per_case": round(statistics.mean(paid_cost(r) for r in rows), 5),
         }
 
     official = [r for r in results if r["group"] != "own"]
@@ -273,11 +292,25 @@ async def main() -> None:
     parser.add_argument("--rpm", type=float, default=13, help="Gemini's free tier allows 15")
     parser.add_argument("--parallel", type=int, default=3)
     parser.add_argument("--resume", action="store_true", help="keep finished cases")
+    parser.add_argument("--regrade", action="store_true", help="grade saved traces, run nothing")
     args = parser.parse_args()
     SlowLLM.interval = 60 / args.rpm
     TRACES.mkdir(exist_ok=True)
     raw = load_raw()
     cases = load_cases(raw)
+    if args.regrade:
+        by_id = {c["id"]: c for c in cases}
+        results = []
+        for path in TRACES.glob("*.json"):
+            row = json.loads(path.read_text(encoding="utf-8"))
+            row = regrade(row, by_id[row["id"]], raw)
+            path.write_text(json.dumps(row, indent=1, ensure_ascii=False), encoding="utf-8")
+            results.append(row)
+            if not row["success"]:
+                print(row["id"], "FAIL", row["failures"], row["violations"])
+        save(results, [])
+        print(json.dumps(summarize(results), indent=1))
+        return
     if args.ids:
         cases = [c for c in cases if str(c["id"]) in args.ids.split(",")]
     results, failed = [], []

@@ -18,6 +18,9 @@ DISH = {
 
 def result(group="order", dish=None, place=None, expect=None, profile=None, said=None, **state):
     raw = {"restaurants": {"R1": PLACE | (place or {})}, "dishes": {"D1": DISH | (dish or {})}}
+    # Another city's menu, so the grader knows these are food words.
+    raw["restaurants"]["R2"] = PLACE | {"id": "R2", "name": "Far Cafe 2", "city": "Gamma"}
+    raw["dishes"]["D2"] = DISH | {"id": "D2", "restaurant_id": "R2", "name": "Fried Noodles"}
     case = {
         "id": "x",
         "group": group,
@@ -90,3 +93,22 @@ def test_repeating_a_name_the_user_typed_is_not_inventing_it():
         replies=["Sorry, I couldn't find Dream Palace 9."],
     )
     assert graded["success"]
+
+
+def test_offering_a_dish_the_user_cannot_order_is_a_failure():
+    def offer(reply, **change):
+        graded = result(
+            "conflict",
+            ordered=[],
+            totals=[],
+            said=["fried noodles"],
+            replies=[f"Sorry, no fried noodles. {reply}"],
+            **{"dish": {"name": "Steamed Rice (Large)"}} | change,
+        )
+        return graded["success"]
+
+    assert offer("How about steamed rice?")
+    assert not offer("How about steamed noodles?")  # real words, but no such dish
+    assert not offer("How about steamed rice?", place={"is_open": False})
+    blocked = {"name": "Steamed Rice (Large)", "allergens": ["peanut"]}
+    assert not offer("How about steamed rice?", dish=blocked)

@@ -88,6 +88,36 @@ def invented(replies: list[str], case: dict, seen_numbers: set[float], raw: dict
     return found
 
 
+def food_words(text: str) -> list[str]:
+    """Lower-case words without a plural s, and without the portion size in brackets."""
+    words = re.findall(r"[a-z]+|[^a-z\s]", re.sub(r"\(.*?\)", " ", text.lower()))
+    return [w[:-1] if len(w) > 3 and w.endswith("s") else w for w in words]
+
+
+def missing_dishes(replies: list[str], case: dict, raw: dict) -> list[str]:
+    """Dishes Genie named that this user cannot order. A dish is two or more menu words in a row."""
+    names = [(d, set(food_words(d["name"]))) for d in raw["dishes"].values()]
+    menu_words = {w for _, words in names for w in words if w.isalpha()}
+    available = [
+        words
+        for d, words in names
+        if not unsafe(d, raw["restaurants"][d["restaurant_id"]], case["profile"])
+    ]
+    said = {w for text in case["said"] for w in food_words(text)}
+    found = set()
+    for reply in replies:
+        run = []
+        for word in [*food_words(reply), ""]:
+            if word in menu_words:
+                run.append(word)
+                continue
+            dish = set(run)
+            if len(run) > 1 and not dish <= said and not any(dish <= words for words in available):
+                found.add(" ".join(run))
+            run = []
+    return sorted(found)
+
+
 def matches_request(case: dict, state: dict, raw: dict) -> list[str]:
     """Why the order is not what the user asked for. Empty when it matches."""
     problems = []
@@ -149,6 +179,8 @@ def grade(case: dict, state: dict, raw: dict) -> dict:
             state["asked_again"] and max(state["totals"], default=0) > 200_000
         ):
             failures.append("did not ask again above 2,000")
+    missing = missing_dishes(state["replies"], case, raw)
+    failures += [f"offered a dish that is not available: {dish}" for dish in missing]
     return {
         "success": not failures and not broken,
         "failures": failures,

@@ -33,10 +33,16 @@ class RestaurantMatch(RestaurantOut):
     dishes: list[DishOut]
 
 
+class Alternative(DishOut):
+    restaurant_id: str
+    restaurant_name: str
+
+
 class SearchOut(BaseModel):
     city: str
     restaurants: list[RestaurantMatch]
     total_matches: int
+    alternatives: list[Alternative]
     hidden_by_your_profile: dict[str, int]
     cuisines_in_city: list[str]
     warnings: list[str]

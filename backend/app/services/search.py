@@ -57,6 +57,31 @@ def allergen_warnings(allergens: list[str]) -> list[str]:
     ]
 
 
+def closest_dishes(in_city, user, address, words, veg_only, max_price, limit=5) -> list[dict]:
+    """Real dishes to offer when nothing matched: most words in common first, then best rated."""
+    found = {}
+    for restaurant in in_city:
+        if not restaurant.is_open:
+            continue
+        travel = travel_minutes(restaurant, address)
+        for dish in restaurant.dishes:
+            if (
+                (veg_only and dish.veg_type != "veg")
+                or (max_price is not None and dish.price_paise > max_price * 100)
+                or check_dish(dish, user.diet, user.allergens)
+            ):
+                continue
+            text = f"{dish.name} {restaurant.cuisine}"
+            rank = (-sum(_contains(text, [w]) for w in words), -dish.rating, dish.id)
+            view = dish_view(dish, travel + dish.prep_minutes) | {
+                "restaurant_id": restaurant.id,
+                "restaurant_name": restaurant.name,
+            }
+            name = dish.name.split(" (")[0]  # one portion size of each dish is enough
+            found[name] = min(found.get(name, (rank, view)), (rank, view), key=lambda f: f[0])
+    return [view for _, view in sorted(found.values(), key=lambda f: f[0])[:limit]]
+
+
 def search_restaurants(
     db: Session,
     user_id: int,
@@ -121,10 +146,16 @@ def search_restaurants(
             }
         )
     results.sort(key=lambda r: not r["is_open"])
+    alternatives = []
+    if not results:
+        alternatives = closest_dishes(
+            in_city, user, address, words + cuisine_words, veg_only, max_price
+        )
     return {
         "city": address.city,
         "restaurants": results[: max(1, min(limit, 20))],
         "total_matches": len(results),
+        "alternatives": alternatives,
         "hidden_by_your_profile": dict(hidden),
         "cuisines_in_city": sorted({r.cuisine for r in in_city if r.is_open}),
         "warnings": allergen_warnings(user.allergens),

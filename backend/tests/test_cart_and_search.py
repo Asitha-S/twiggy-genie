@@ -61,6 +61,24 @@ def test_search_stays_in_the_city_and_hides_closed_restaurants(make_user):
     assert [r["is_open"] for r in named["restaurants"]] == [False]
 
 
+def test_no_match_offers_real_dishes_this_user_may_order(make_user):
+    def names(user, **filters):
+        _, result = find(user, **filters)
+        assert result["restaurants"] == []
+        return [d["name"] for d in result["alternatives"]]
+
+    # Closest first. Blocked, closed and far away dishes are never offered.
+    user = make_user("nonveg", ["egg"])
+    offered = names(user, query="egg fried rice")
+    assert offered[0] == "Jeera Rice"
+    assert not {"Egg Fried Rice", "Mystery Curry", "Plain Noodles", "Veg Pulao"} & set(offered)
+    # The user's own limits still hold.
+    assert names(user, query="pizza", max_price=90) == ["Gulab Jamun", "Bhel Mix"]
+    assert "Chicken Curry" not in names(user, query="pizza", veg_only=True)
+    # A search that found something needs no alternatives.
+    assert find(user, query="jeera")[1]["alternatives"] == []
+
+
 def test_injected_description_is_never_returned(make_user):
     _, result = find(make_user(), cuisine="Desserts")
     assert result["restaurants"][0]["untrusted_restaurant_text"] is None
