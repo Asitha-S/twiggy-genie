@@ -144,7 +144,7 @@ def test_swap_for_something_less_spicy(chat):
 
 
 def test_one_clarifying_question_calls_no_tools(chat):
-    turn = chat().say("something nice", "Are you in the mood for something spicy or sweet?")
+    turn = chat().say("surprise me", "Are you in the mood for something spicy or sweet?")
     assert (turn.trace, turn.preview) == ([], None)
 
 
