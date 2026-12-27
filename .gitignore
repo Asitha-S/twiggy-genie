@@ -1,0 +1,17 @@
+# Dataset: not published until its reuse terms are confirmed
+data/raw/
+*.zip
+# Notes that quote the dataset
+*.private.md
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
