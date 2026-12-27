@@ -189,8 +189,9 @@ function showTrace(trace) {
   add(box);
 }
 
-async function send(text) {
+async function send(text, spoken = false) {
   if ($("send").disabled) return;
+  stopVoice();
   $("send").disabled = true;
   document.querySelectorAll(".card button").forEach((b) => (b.disabled = true));
   add(el("div", text, "bubble user"));
@@ -204,6 +205,7 @@ async function send(text) {
     showPreview(turn.preview);
     if (turn.order) showOrder(turn.order);
     scrollToEnd(); // again, because the cart panel may have changed size
+    if (spoken) speak(turn.reply);
   } catch (error) {
     waiting.remove();
     if (error.status === 401) return showForm("login");
@@ -221,6 +223,66 @@ $("chat-form").addEventListener("submit", (event) => {
   $("message").value = "";
   send(text);
 });
+
+// Voice, with the browser's own speech features. What you say is sent like a typed message, so a
+// spoken "yes" goes through the same check on the server.
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let listening = null;
+
+function showListening(busy) {
+  const label = busy ? "Stop listening" : "Speak your order";
+  $("mic").classList.toggle("busy", busy);
+  $("mic").setAttribute("aria-label", label);
+  $("mic").title = label;
+  $("message").placeholder = busy ? "Listening…" : "A mild dinner with rice";
+}
+
+function stopVoice() {
+  listening?.abort();
+  listening = null;
+  window.speechSynthesis?.cancel();
+  showListening(false);
+}
+
+function speak(text) {
+  if (!window.speechSynthesis) return;
+  const speech = new SpeechSynthesisUtterance(text.replace(/(?:Rs\.?|₹)\s*(\d+(?:,\d+)*(?:\.\d+)?)/g, "$1 rupees"));
+  speech.lang = "en-IN";
+  speechSynthesis.speak(speech);
+}
+
+function listen() {
+  stopVoice(); // talking interrupts Genie
+  // iPhones only allow speech later if some speech starts during the tap.
+  window.speechSynthesis?.speak(new SpeechSynthesisUtterance(""));
+  const heard = new Recognition();
+  listening = heard;
+  heard.lang = "en-IN";
+  heard.interimResults = true;
+  let text = "";
+  let problem = "I did not hear anything. Tap the microphone and try again.";
+  heard.onresult = (event) => {
+    text = [...event.results].map((r) => r[0].transcript).join(" ").trim();
+    $("message").value = text;
+  };
+  heard.onerror = (event) => {
+    if (/not-allowed|service-not-allowed/.test(event.error)) problem = "The microphone is blocked. Allow it for this site in your browser settings.";
+    if (/network|audio-capture/.test(event.error)) problem = "Voice is not available right now. Please type instead.";
+  };
+  heard.onend = () => {
+    if (listening !== heard) return; // stopped by the user
+    listening = null;
+    showListening(false);
+    $("message").value = "";
+    if (text) send(text, true);
+    else add(el("div", problem, "bubble problem"));
+  };
+  showListening(true);
+  heard.start();
+}
+
+$("mic").hidden = !Recognition;
+$("mic").addEventListener("click", () => (listening ? stopVoice() : listen()));
 
 async function showChat() {
   try {

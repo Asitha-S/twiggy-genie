@@ -48,6 +48,12 @@
       <form id="chat-form">
         <label class="sr-only" for="message">Message to Genie</label>
         <input id="message" maxlength="1000" autocomplete="off" placeholder="A mild dinner with rice">
+        <button type="button" id="mic" class="mic" aria-label="Speak your order" title="Speak your order" hidden>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <g class="mic-on"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></g>
+            <rect class="mic-stop" x="7" y="7" width="10" height="10" rx="1" fill="currentColor"/>
+          </svg>
+        </button>
         <button type="submit" id="send">Send</button>
       </form>
     </section>
