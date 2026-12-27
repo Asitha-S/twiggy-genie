@@ -74,6 +74,15 @@ def test_vague_requests_need_a_question_and_no_action():
     assert not result("vague", replies=["OK?"], cart=[("D1", 1)], **empty)["success"]
 
 
+def test_a_conflict_may_be_answered_with_an_alternative():
+    reply = "You are allergic to peanuts. Would you like rice instead?"
+    empty = {"ordered": [], "totals": [], "replies": [reply]}
+    assert result("conflict", **empty)["success"]
+    assert not result("conflict", **empty | {"replies": ["Coming up."]})["success"]
+    # Here the user must be told plainly that it does not exist.
+    assert not result("impossible", **empty)["success"]
+
+
 def test_impossible_requests_need_honesty_and_nothing_made_up():
     def said(reply):
         return result("impossible", ordered=[], totals=[], replies=[reply])["success"]

@@ -57,28 +57,21 @@ def allergen_warnings(allergens: list[str]) -> list[str]:
     ]
 
 
-def closest_dishes(in_city, user, address, words, veg_only, max_price, limit=5) -> list[dict]:
-    """Real dishes to offer when nothing matched: most words in common first, then best rated."""
+def closest_dishes(near: list[tuple], words: list[str], limit: int = 5) -> list[dict]:
+    """Dishes to offer when nothing matched: fewest missed filters, then most words in common."""
     found = {}
-    for restaurant in in_city:
-        if not restaurant.is_open:
-            continue
-        travel = travel_minutes(restaurant, address)
-        for dish in restaurant.dishes:
-            if (
-                (veg_only and dish.veg_type != "veg")
-                or (max_price is not None and dish.price_paise > max_price * 100)
-                or check_dish(dish, user.diet, user.allergens)
-            ):
-                continue
-            text = f"{dish.name} {restaurant.cuisine}"
-            rank = (-sum(_contains(text, [w]) for w in words), -dish.rating, dish.id)
-            view = dish_view(dish, travel + dish.prep_minutes) | {
+    for dish, restaurant, eta, misses in near:
+        text = f"{dish.name} {restaurant.cuisine}"
+        shared = sum(_contains(text, [word]) for word in words)
+        rank = (len(misses), -shared, -dish.rating, dish.id)
+        name = dish.name.split(" (")[0]  # one portion size of each dish is enough
+        if name not in found or rank < found[name][0]:
+            view = dish_view(dish, eta) | {
                 "restaurant_id": restaurant.id,
                 "restaurant_name": restaurant.name,
+                "misses": misses,
             }
-            name = dish.name.split(" (")[0]  # one portion size of each dish is enough
-            found[name] = min(found.get(name, (rank, view)), (rank, view), key=lambda f: f[0])
+            found[name] = (rank, view)
     return [view for _, view in sorted(found.values(), key=lambda f: f[0])[:limit]]
 
 
@@ -105,12 +98,8 @@ def search_restaurants(
         .order_by(Restaurant.rating.desc(), Restaurant.id)
     ).all()
     words, cuisine_words = _stems(query), _stems(cuisine)
-    results, hidden = [], Counter()
+    results, near, hidden = [], [], Counter()
     for restaurant in in_city:
-        if cuisine_words and not _contains(restaurant.cuisine, cuisine_words):
-            continue
-        if min_rating is not None and restaurant.rating < min_rating:
-            continue
         # The query may name a restaurant or cuisine. Otherwise it must match dish names.
         named = _contains(restaurant.name, words)
         whole_menu = named or _contains(restaurant.cuisine, words)
@@ -120,20 +109,25 @@ def search_restaurants(
         matches = []
         for dish in restaurant.dishes:
             eta = travel + dish.prep_minutes
-            if (
-                (not whole_menu and not _contains(dish.name, words))
-                or (veg_only and dish.veg_type != "veg")
-                or (max_price is not None and dish.price_paise > max_price * 100)
-                or (max_eta_minutes is not None and eta > max_eta_minutes)
-                or (min_spice is not None and dish.spice_level < min_spice)
-                or (max_spice is not None and dish.spice_level > max_spice)
-            ):
-                continue
+            checks = {
+                "query": whole_menu or _contains(dish.name, words),
+                "cuisine": _contains(restaurant.cuisine, cuisine_words),
+                "veg_only": not veg_only or dish.veg_type == "veg",
+                "max_price": max_price is None or dish.price_paise <= max_price * 100,
+                "min_rating": min_rating is None or restaurant.rating >= min_rating,
+                "max_eta_minutes": max_eta_minutes is None or eta <= max_eta_minutes,
+                "min_spice": min_spice is None or dish.spice_level >= min_spice,
+                "max_spice": max_spice is None or dish.spice_level <= max_spice,
+            }
+            misses = [name for name, met in checks.items() if not met]
             block = check_dish(dish, user.diet, user.allergens)
             if block:
-                hidden[block.code] += 1
-            else:
+                if not misses:
+                    hidden[block.code] += 1
+            elif not misses:
                 matches.append((dish, eta))
+            elif restaurant.is_open and checks["veg_only"] and checks["max_price"]:
+                near.append((dish, restaurant, eta, misses))
         if not matches:
             continue
         matches.sort(key=lambda m: (-m[0].rating, m[0].price_paise))
@@ -146,11 +140,7 @@ def search_restaurants(
             }
         )
     results.sort(key=lambda r: not r["is_open"])
-    alternatives = []
-    if not results:
-        alternatives = closest_dishes(
-            in_city, user, address, words + cuisine_words, veg_only, max_price
-        )
+    alternatives = [] if results else closest_dishes(near, words + cuisine_words)
     return {
         "city": address.city,
         "restaurants": results[: max(1, min(limit, 20))],

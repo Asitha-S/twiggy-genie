@@ -76,7 +76,7 @@ def save_turn(
     messages: list[dict],
     pending_preview: dict | None,
     run_id: int | None,
-    **usage: int,
+    **usage: int | str,
 ) -> None:
     conversation = db.get_one(Conversation, conversation_id)
     conversation.pending_preview = pending_preview

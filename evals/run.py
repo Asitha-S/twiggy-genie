@@ -47,7 +47,7 @@ class SlowLLM(ChatLLM):
     interval = 60 / 13
 
     def __init__(self):
-        super().__init__(tries=1)
+        super().__init__(tries=1, use_backup=False)  # one model per report
         self.waited, self.failed, self.requests = 0.0, "", 0
 
     async def complete(self, messages, tools):

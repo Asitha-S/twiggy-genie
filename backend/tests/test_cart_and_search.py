@@ -75,6 +75,13 @@ def test_no_match_offers_real_dishes_this_user_may_order(make_user):
     # The user's own limits still hold.
     assert names(user, query="pizza", max_price=90) == ["Gulab Jamun", "Bhel Mix"]
     assert "Chicken Curry" not in names(user, query="pizza", veg_only=True)
+    # Dishes that miss the fewest filters come first, and say which ones they miss.
+    _, result = find(user, query="spicy", min_spice=4)
+    assert [(d["name"], d["misses"]) for d in result["alternatives"][:3]] == [
+        ("Chicken Curry", ["query"]),
+        ("Bhel Mix", ["query"]),
+        ("Paneer Biryani", ["query", "min_spice"]),
+    ]
     # A search that found something needs no alternatives.
     assert find(user, query="jeera")[1]["alternatives"] == []
 

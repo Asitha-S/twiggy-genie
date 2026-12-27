@@ -10,6 +10,8 @@ def call(name, **arguments):
 
 
 class FakeLLM:
+    model = "fake"
+
     def __init__(self, *steps):
         self.steps = list(steps)
         self.seen = []  # the messages sent on each request

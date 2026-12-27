@@ -1,4 +1,5 @@
 import asyncio
+import json
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -46,6 +47,7 @@ def test_page_flow_over_http(web):
     assert http.get("/api/chat").json()["order"]["status"] == "PLACED"
     with transaction() as db:
         run = db.scalars(select(AgentRun)).one()  # the yes used no model
+        assert run.model == "fake"
         assert (run.tool_calls, run.input_tokens) == (2, 20)
         live = select(func.count()).select_from(AuthToken)
         live = live.where(AuthToken.purpose == "mcp", AuthToken.revoked_at.is_(None))
@@ -132,6 +134,21 @@ def test_adapter_retries_then_reads_usage(monkeypatch):
     reply = asyncio.run(llm.complete([], []))
     assert (reply.message["content"], reply.input_tokens, reply.cost_usd) == ("hi", 7, 0.001)
     assert left == []
+
+
+def test_adapter_moves_to_the_backup_model_when_the_first_is_out_of_quota(monkeypatch):
+    asked = []
+
+    def answer(request):
+        asked.append(json.loads(request.content)["model"])
+        return httpx.Response(429 if asked[-1] == "main" else 200, json=GOOD)
+
+    monkeypatch.setattr(settings, "llm_model", "main")
+    monkeypatch.setattr(settings, "llm_backup_model", "backup")
+    llm = ChatLLM(httpx.MockTransport(answer))
+    for _ in range(2):  # it stays on the backup for the rest of the turn
+        assert asyncio.run(llm.complete([], [])).message["content"] == "hi"
+    assert asked == ["main", "backup", "backup"]
 
 
 def test_adapter_does_not_retry_a_bad_key(monkeypatch):

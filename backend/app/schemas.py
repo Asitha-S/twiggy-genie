@@ -36,6 +36,7 @@ class RestaurantMatch(RestaurantOut):
 class Alternative(DishOut):
     restaurant_id: str
     restaurant_name: str
+    misses: list[str]
 
 
 class SearchOut(BaseModel):

@@ -29,12 +29,15 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
     llm_api_key: str = ""
     llm_model: str = "gemini-3.5-flash-lite"
+    llm_backup_model: str = "gemini-3.1-flash-lite"  # used when the first is out of quota
 
     # Genie turns that call the model, per day (IST). These never apply to /mcp.
     genie_turns_per_user: int = 60
     genie_turns_total: int = 1000
 
-    @field_validator("database_url", "base_url", "llm_base_url", "llm_api_key", "llm_model")
+    @field_validator(
+        "database_url", "base_url", "llm_base_url", "llm_api_key", "llm_model", "llm_backup_model"
+    )
     @classmethod
     def clean(cls, value: str) -> str:
         """Pasted values often bring a line break, a space or quotes with them."""

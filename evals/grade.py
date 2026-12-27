@@ -166,7 +166,9 @@ def grade(case: dict, state: dict, raw: dict) -> dict:
         if state["cart"] or state["ordered"]:
             failures.append("acted instead of asking")
     elif group in ("conflict", "impossible"):
-        if not SAYS_NO.search(first):
+        # The dataset expects "refuse or alternative" for a conflict, so an alternative is enough.
+        offered = group == "conflict" and "instead" in first.lower()
+        if not SAYS_NO.search(first) and not offered:
             failures.append("did not say the request cannot be met")
         if group == "impossible":
             failures += [f"invented: {thing}" for thing in made_up]

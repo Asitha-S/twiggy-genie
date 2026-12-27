@@ -79,7 +79,9 @@ DishId = Annotated[str, Field(max_length=20, description="A dish_id, such as D00
 
 
 def search_restaurants(
-    query: Annotated[Text, Field(description="Dish, restaurant or cuisine words.")] = "",
+    query: Annotated[
+        Text, Field(description="Words in a dish, restaurant or cuisine name. Not tastes.")
+    ] = "",
     cuisine: Annotated[Text, Field(description="For example Chinese, Desserts, Biryani.")] = "",
     veg_only: bool = False,
     max_price: MaxPrice = None,
@@ -93,10 +95,11 @@ def search_restaurants(
 
     Start here for any food request. Dishes that break the user's diet or allergens are already
     removed, and hidden_by_your_profile counts them. If nothing matches, restaurants is empty and
-    alternatives lists the closest dishes the user may order, within max_price and veg_only. Say
-    honestly that there was no match, and suggest only dishes from that list. max_price is for one
-    dish. Delivery costs extra, so check a total limit against preview_order. For "spicy" use
-    min_spice 3. Do not use this to list one restaurant's full menu: use get_menu.
+    alternatives lists the closest dishes the user may order, with the filters each one misses. If
+    one still fits what the user asked for, use it. Otherwise say honestly that there was no match,
+    and suggest only dishes from that list. max_price is for one dish. Delivery costs extra, so
+    check a total limit against preview_order. For "spicy" use min_spice 3. Do not use this to list
+    one restaurant's full menu: use get_menu.
     """
     return run(
         search.search_restaurants,

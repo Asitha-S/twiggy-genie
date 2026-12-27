@@ -114,6 +114,7 @@ async def send(
                 turn.messages,
                 turn.preview,
                 run_id,
+                model=llm.model,
                 tool_calls=len(turn.trace),
                 input_tokens=turn.input_tokens,
                 output_tokens=turn.output_tokens,

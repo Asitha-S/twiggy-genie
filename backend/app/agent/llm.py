@@ -24,8 +24,9 @@ class Reply:
 
 
 class ChatLLM:
-    def __init__(self, transport: httpx.AsyncBaseTransport | None = None, tries: int = 3):
+    def __init__(self, transport=None, tries: int = 3, use_backup: bool = True):
         self.model = settings.llm_model
+        self.backup = settings.llm_backup_model if use_backup else ""
         self.tries = tries
         self.http = httpx.AsyncClient(
             base_url=settings.llm_base_url.rstrip("/") + "/",
@@ -35,20 +36,27 @@ class ChatLLM:
         )
 
     async def complete(self, messages: list[dict], tools: list[dict]) -> Reply:
-        body = {"model": self.model, "messages": messages, "temperature": 0}
+        body = {"messages": messages, "temperature": 0}
         if tools:
             body["tools"] = tools
+        problem = ""
         for attempt in range(self.tries):
-            if attempt:
+            if attempt and problem != "switched model":
                 await asyncio.sleep(2**attempt)
             try:
-                response = await self.http.post("chat/completions", json=body)
+                response = await self.http.post(
+                    "chat/completions", json=body | {"model": self.model}
+                )
             except httpx.HTTPError as error:
                 problem = type(error).__name__
                 continue
             if response.status_code == 200:
                 return self._read(response.json())
             problem = f"HTTP {response.status_code}"
+            if response.status_code == 429 and self.backup and self.model != self.backup:
+                # Free quotas are per model. Stay on the backup for the rest of this turn.
+                self.model, problem = self.backup, "switched model"
+                continue
             if response.status_code != 429 and response.status_code < 500:
                 break  # trying again cannot fix a bad request or a bad key
         # Only the kind of problem. The full error text can contain the API key.
