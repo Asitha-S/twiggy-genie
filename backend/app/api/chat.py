@@ -1,12 +1,15 @@
 """Routes for the Genie page. Food data reaches the page and the agent only through /mcp."""
 
+import asyncio
+import json
 import time
 from contextlib import asynccontextmanager
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from anyio.to_thread import run_sync
 from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.agent import genie
@@ -143,3 +146,26 @@ async def latest_order(user_id: UserId) -> dict | None:
     async with mcp_for(user_id) as mcp:
         ok, order = await mcp.call("track_order")
     return order if ok else None
+
+
+@router.get("/order/events")
+async def order_events(user_id: UserId) -> StreamingResponse:
+    """Push the latest order each time its status changes, until it is delivered or cancelled."""
+    order = await latest_order(user_id)
+    if order is None:
+        raise AppError("NOT_FOUND", "No order to follow yet.")
+    headers = {"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
+    return StreamingResponse(updates(user_id, order), 200, headers, "text/event-stream")
+
+
+async def updates(user_id: int, order: dict | None):
+    while order:
+        yield f"data: {json.dumps(order)}\n\n"
+        ahead = [datetime.fromisoformat(s["at"]) for s in order["timeline"] if not s["reached"]]
+        if not ahead:
+            return
+        # The times are known, so the database can rest until the next one.
+        while (left := (min(ahead) - datetime.now(UTC)).total_seconds()) > 0:
+            await asyncio.sleep(min(left, 15))
+            yield ": still here\n\n"  # keeps proxies from closing a quiet connection
+        order = await latest_order(user_id)

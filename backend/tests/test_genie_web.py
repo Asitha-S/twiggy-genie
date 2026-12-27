@@ -180,3 +180,28 @@ def test_a_failed_model_call_logs_the_reason_but_never_the_key(monkeypatch, capl
         asyncio.run(llm.complete([], []))
     assert "LocalProtocolError" in caplog.text
     assert "secret-key" not in caplog.text
+
+
+# Live order tracking
+
+
+def test_order_updates_are_pushed_until_delivery(web, monkeypatch):
+    http, say = web
+    say("paneer biryani", PREVIEW, "Shall I order it?")
+    order_id = say("yes").json()["order"]["order_id"]
+    monkeypatch.setattr(settings, "sim_speed", 600)  # one simulated minute is 0.1 seconds
+    with http.stream("GET", "/api/chat/order/events") as response:
+        assert response.headers["content-type"].startswith("text/event-stream")
+        lines = [line for line in response.iter_lines() if line.startswith("data: ")]
+    events = [json.loads(line.removeprefix("data: ")) for line in lines]
+    statuses = [event["status"] for event in events]
+    every = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
+    assert statuses == every[every.index(statuses[0]) :]  # in order, no repeats, then it ends
+    assert len(statuses) >= 3
+    assert {event["order_id"] for event in events} == {order_id}
+
+
+def test_order_updates_need_a_login_and_an_order(web, live_server):
+    http, _ = web
+    assert httpx.get(f"{live_server}/api/chat/order/events").status_code == 401
+    assert http.get("/api/chat/order/events").status_code == 404

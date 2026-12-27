@@ -33,6 +33,7 @@ async function api(method, path, body) {
 // Login, signup and profile share one form.
 async function showForm(next) {
   mode = next;
+  updates?.close();
   const text = {
     login: ["Log in", "Log in", "Create an account"],
     signup: ["Create an account", "Sign up", "I already have an account"],
@@ -176,6 +177,31 @@ function showOrder(order) {
   box.replaceChildren(el("h2", `Order ${order.order_id}: ${order.status.replaceAll("_", " ").toLowerCase()}`), steps);
 }
 
+const UPDATES = {
+  ACCEPTED: "The restaurant has accepted order",
+  PREPARING: "The kitchen is preparing order",
+  OUT_FOR_DELIVERY: "On its way to you: order",
+  DELIVERED: "Delivered. Enjoy your food! Order",
+  CANCELLED: "Cancelled: order",
+};
+let updates;
+
+// Show an order, and let the server push each new status until it is delivered or cancelled.
+function followOrder(order) {
+  updates?.close();
+  showOrder(order);
+  let status = order?.status;
+  if (!order || /DELIVERED|CANCELLED/.test(status)) return;
+  updates = new EventSource("/api/chat/order/events");
+  updates.onmessage = (event) => {
+    const latest = JSON.parse(event.data);
+    showOrder(latest);
+    if (latest.status !== status) add(el("div", `${UPDATES[latest.status]} ${latest.order_id}.`, "bubble update"));
+    status = latest.status;
+    if (/DELIVERED|CANCELLED/.test(status)) updates.close();
+  };
+}
+
 function showTrace(trace) {
   if (!trace.length) return;
   const box = el("details", undefined, "trace");
@@ -203,7 +229,8 @@ async function send(text, spoken = false) {
     add(el("div", turn.reply, "bubble"));
     showCart(turn.cart);
     showPreview(turn.preview);
-    if (turn.order) showOrder(turn.order);
+    if (turn.order) followOrder(turn.order);
+    else if (turn.trace.some((c) => c.tool === "cancel_order" && c.ok)) followOrder(await api("GET", "/chat/order"));
     scrollToEnd(); // again, because the cart panel may have changed size
     if (spoken) speak(turn.reply);
   } catch (error) {
@@ -294,7 +321,7 @@ async function showChat() {
     for (const m of state.messages) add(el("div", m.text, m.role === "user" ? "bubble user" : "bubble"));
     showCart(state.cart);
     showPreview(state.preview);
-    showOrder(state.order);
+    followOrder(state.order);
     scrollToEnd();
     $("message").focus();
   } catch (error) {
@@ -302,12 +329,5 @@ async function showChat() {
     if (error.status !== 401) $("form-error").textContent = error.message;
   }
 }
-
-// Follow an order that is still on its way.
-setInterval(async () => {
-  if (document.hidden || $("app").hidden || $("order").hidden) return;
-  if (/delivered|cancelled/.test($("order").querySelector("h2").textContent)) return;
-  showOrder(await api("GET", "/chat/order").catch(() => null));
-}, 15000);
 
 showChat();
