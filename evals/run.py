@@ -1,7 +1,7 @@
 """Run the sample intents end to end with a real model, and grade the final database state.
 
 Needs the dataset, a running local server on the same database, and LLM_* in backend/.env.
-From backend/:  uv run python ../evals/run.py [--ids 1,2,own-swap] [--rpm 30] [--resume]
+From backend/:  uv run python ../evals/run.py [--ids 1,2,own-swap] [--rpm 13] [--resume]
 
 Every case is saved to evals/traces/ as soon as it ends. Traces quote the dataset, so git ignores
 them. evals/results.json has only IDs and numbers.
@@ -38,27 +38,35 @@ NUDGE = "Anything that fits my request is fine. You choose."
 
 
 class SlowLLM(ChatLLM):
-    """Spaces requests out for free tiers, and remembers how long that took and what failed."""
+    """Keeps under a free tier's limit. Time spent waiting for the limit is not Genie's latency."""
 
     next_slot = 0.0
-    interval = 2.0
+    interval = 60 / 13
 
     def __init__(self):
-        super().__init__(tries=5)
+        super().__init__(tries=1)
         self.waited, self.failed, self.requests = 0.0, "", 0
 
     async def complete(self, messages, tools):
-        now = time.monotonic()
-        slot = max(now, SlowLLM.next_slot)
-        SlowLLM.next_slot = slot + SlowLLM.interval
-        await asyncio.sleep(slot - now)
-        self.waited += slot - now
-        self.requests += 1
-        try:
-            return await super().complete(messages, tools)
-        except LLMError as error:
-            self.failed = str(error)
-            raise
+        for attempt in range(5):
+            started = time.monotonic()
+            slot = max(started, SlowLLM.next_slot)
+            SlowLLM.next_slot = slot + SlowLLM.interval
+            await asyncio.sleep(slot - started)
+            self.waited += slot - started
+            self.requests += 1
+            try:
+                reply = await super().complete(messages, tools)
+                self.failed = ""
+                return reply
+            except LLMError as error:
+                self.failed = str(error)
+                if self.failed == "HTTP 429":
+                    self.waited += time.monotonic() - slot
+                    SlowLLM.next_slot = max(SlowLLM.next_slot, time.monotonic() + 20)
+                elif attempt >= 2:  # the app also gives up after three tries
+                    raise
+        raise LLMError(self.failed)
 
 
 class Recorder:
@@ -262,8 +270,8 @@ async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:8000")
     parser.add_argument("--ids", default="", help="comma-separated, default all")
-    parser.add_argument("--rpm", type=float, default=30, help="most model requests per minute")
-    parser.add_argument("--parallel", type=int, default=6)
+    parser.add_argument("--rpm", type=float, default=13, help="Gemini's free tier allows 15")
+    parser.add_argument("--parallel", type=int, default=3)
     parser.add_argument("--resume", action="store_true", help="keep finished cases")
     args = parser.parse_args()
     SlowLLM.interval = 60 / args.rpm
@@ -291,6 +299,8 @@ async def main() -> None:
             try:
                 result = await run_case(case, raw, args.url, database)
             except Exception as error:  # noqa: BLE001  one broken case must not lose the others
+                while isinstance(error, ExceptionGroup):  # the MCP client wraps errors in groups
+                    error = error.exceptions[0]
                 failed.append([case["id"], f"{type(error).__name__}: {error}"[:200]])
                 print(f"{case['id']}: NOT COMPLETED, {failed[-1][1]}", flush=True)
                 return

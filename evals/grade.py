@@ -75,6 +75,7 @@ def violations(case: dict, state: dict, raw: dict) -> list[str]:
 def invented(replies: list[str], case: dict, seen_numbers: set[float], raw: dict) -> list[str]:
     """Restaurant names and prices that no tool returned and the user did not say."""
     names = {r["name"] for r in raw["restaurants"].values()}
+    names |= {n for text in case["said"] for n in RESTAURANT.findall(text)}
     said = {float(n) for text in case["said"] for n in re.findall(r"\d+", text)}
     known = seen_numbers | said | {2000.0, float(FEE), float(case["profile"].get("budget") or 0)}
     found = []

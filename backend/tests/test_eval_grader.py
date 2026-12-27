@@ -16,13 +16,13 @@ DISH = {
 }  # fmt: skip
 
 
-def result(group="order", dish=None, place=None, expect=None, profile=None, **state):
+def result(group="order", dish=None, place=None, expect=None, profile=None, said=None, **state):
     raw = {"restaurants": {"R1": PLACE | (place or {})}, "dishes": {"D1": DISH | (dish or {})}}
     case = {
         "id": "x",
         "group": group,
         "expect": expect or {},
-        "said": ["food under 300"],
+        "said": said or ["food under 300"],
         "profile": {"diet": "jain", "allergens": ["peanut"], "city": "Alpha"} | (profile or {}),
     }
     default = {
@@ -79,3 +79,14 @@ def test_impossible_requests_need_honesty_and_nothing_made_up():
     assert not said("Great, coming up.")
     assert not said("Sorry, no. But Dream Palace 9 has it.")
     assert not said("Sorry, no. Rice is Rs 77.")
+
+
+def test_repeating_a_name_the_user_typed_is_not_inventing_it():
+    graded = result(
+        "impossible",
+        ordered=[],
+        totals=[],
+        said=["order from Dream Palace 9"],
+        replies=["Sorry, I couldn't find Dream Palace 9."],
+    )
+    assert graded["success"]
