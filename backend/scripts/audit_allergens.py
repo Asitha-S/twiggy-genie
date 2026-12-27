@@ -91,9 +91,7 @@ def main():
         print(
             f"{allergen} {sorted(keywords)}: {len(matched)} dishes, {len(gaps)} gaps {names} {examples}"
         )
-    soy = [
-        d for d in dishes if "soy" in d["allergens"] and "gluten" not in d["allergens"]
-    ]
+    soy = [d for d in dishes if "soy" in d["allergens"] and "gluten" not in d["allergens"]]
     print(
         "declared soy -> gluten:",
         len(soy),
@@ -114,11 +112,7 @@ def main():
 
     heading("recipe guesses, not proposed")
     for phrase, allergen in RECIPE_GUESSES:
-        gaps = [
-            d
-            for d in dishes
-            if phrase in d["name"].lower() and allergen not in d["allergens"]
-        ]
+        gaps = [d for d in dishes if phrase in d["name"].lower() and allergen not in d["allergens"]]
         print(
             f"{phrase} -> {allergen}:",
             dict(Counter(base_name(d["name"]) for d in gaps)),
@@ -143,9 +137,7 @@ def main():
             r = restaurants[d["restaurant_id"]]
             if r["city"] != profile["city"] or not r["is_open"] or not matches(i, d, r):
                 continue
-            eta = d["prep_minutes"] + travel_minutes(
-                *centers[r["city"]], r["lat"], r["lng"]
-            )
+            eta = d["prep_minutes"] + travel_minutes(*centers[r["city"]], r["lat"], r["lng"])
             if "30 minutes" in i["text"] and eta > 30:
                 continue
             if allowed(d, profile["diet"], profile["allergens"]):

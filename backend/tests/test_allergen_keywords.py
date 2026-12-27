@@ -1,4 +1,5 @@
 import pytest
+
 from app.services.allergen_keywords import KEYWORDS, infer_allergens
 
 

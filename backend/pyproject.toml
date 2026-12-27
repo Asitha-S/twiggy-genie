@@ -1,0 +1,27 @@
+[project]
+name = "twiggy-genie"
+version = "0.1.0"
+description = "Food ordering over MCP with rules enforced in code"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic",
+    "argon2-cffi",
+    "fastapi",
+    "httpx",
+    "mcp==2.4.1",
+    "psycopg[binary]",
+    "pydantic-settings",
+    "sqlalchemy>=2",
+    "uvicorn",
+]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"

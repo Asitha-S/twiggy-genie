@@ -24,7 +24,7 @@ Keep this list correct as the project grows.
 - Database: `docker compose up -d db`
 - Migrate and seed: `cd backend && uv run alembic upgrade head && uv run python scripts/seed.py`
 - Run: `cd backend && uv run uvicorn app.main:app --reload`
-- Test: `cd backend && uv run pytest -q`
+- Test: `cd backend && bash scripts/test.sh` (each file in parallel), or `uv run pytest -q`
 - Lint: `cd backend && uv run ruff check . && uv run ruff format --check .`
 
 ## Rules that must never be broken

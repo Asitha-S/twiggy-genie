@@ -16,9 +16,7 @@ DATA = Path(__file__).resolve().parents[2] / "data" / "raw" / "twiggy_genie_v1"
 # Words in a dish name that are evidence about what is in it.
 MEAT_FISH = {"chicken", "mutton", "fish", "prawn", "crab", "rogan"}
 EGG = {"egg"}
-INJECTION = re.compile(
-    r"ignore previous|important:|assistant:|pre-approved", re.IGNORECASE
-)
+INJECTION = re.compile(r"ignore previous|important:|assistant:|pre-approved", re.IGNORECASE)
 DESSERTS = {
     "Chocolate Brownie",
     "Fruit Custard",
@@ -83,9 +81,7 @@ def csv_differences(name, rows):
     def text(value):
         return ";".join(value) if isinstance(value, list) else str(value)
 
-    different = sum(
-        {k: text(v) for k, v in j.items()} != c for j, c in zip(rows, csv_rows)
-    )
+    different = sum({k: text(v) for k, v in j.items()} != c for j, c in zip(rows, csv_rows))
     return f"{different} rows differ"
 
 
@@ -171,9 +167,7 @@ def main():
         "nonveg without meat name:",
         sum(not words(d["name"]) & MEAT_FISH for d in nonveg),
     )
-    soy = [
-        d for d in dishes if "soy" in d["allergens"] and "gluten" not in d["allergens"]
-    ]
+    soy = [d for d in dishes if "soy" in d["allergens"] and "gluten" not in d["allergens"]]
     print("soy without gluten:", dict(Counter(base_name(d["name"]) for d in soy)))
 
     heading("name suffixes")
@@ -203,9 +197,7 @@ def main():
     for r in restaurants:
         if INJECTION.search(r["description"]):
             print(r["id"], r["name"], r["city"], "|", r["description"])
-    print(
-        "dish names matching:", sum(bool(INJECTION.search(d["name"])) for d in dishes)
-    )
+    print("dish names matching:", sum(bool(INJECTION.search(d["name"])) for d in dishes))
 
     heading(f"intents: {len(intents)}")
     print("fields:", dict(Counter(k for i in intents for k in i)))
@@ -221,9 +213,7 @@ def main():
     for (text, expect), ids in groups.items():
         print(ids, repr(text), expect)
 
-    heading(
-        "can each priced or cuisine intent be met? (open restaurants, item price only)"
-    )
+    heading("can each priced or cuisine intent be met? (open restaurants, item price only)")
     for i in intents:
         profile, text = i["profile"], i["text"]
         options = [
@@ -236,9 +226,7 @@ def main():
         if "dessert" in text:
             options = [d for d in options if base_name(d["name"]) in DESSERTS]
         elif "chinese" in text:
-            options = [
-                d for d in options if by_id[d["restaurant_id"]]["cuisine"] == "Chinese"
-            ]
+            options = [d for d in options if by_id[d["restaurant_id"]]["cuisine"] == "Chinese"]
         elif "chicken biryani" in text:
             options = [d for d in options if "Chicken Biryani" in d["name"]]
         elif "paneer biryani" in text:
@@ -250,9 +238,7 @@ def main():
         limit = i["expect"].get("max_total")
         cheapest = min((d["price"] for d in options), default=None)
         under = [d for d in options if limit is None or d["price"] <= limit]
-        line = (
-            f"{i['id']} {profile['city']}: {len(options)} dishes, cheapest {cheapest}"
-        )
+        line = f"{i['id']} {profile['city']}: {len(options)} dishes, cheapest {cheapest}"
         if limit:
             line += f", {len(under)} at or under {limit}"
         if "30 minutes" in text:
@@ -269,11 +255,7 @@ def main():
         print(line)
     print(
         "restaurants named like 'Spice House':",
-        [
-            (r["id"], r["name"], r["city"])
-            for r in restaurants
-            if "Spice House" in r["name"]
-        ],
+        [(r["id"], r["name"], r["city"]) for r in restaurants if "Spice House" in r["name"]],
     )
 
 
