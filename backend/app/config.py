@@ -25,9 +25,10 @@ class Settings(BaseSettings):
     login_limit_per_minute: int = 20
     eval_token_limit_per_minute: int = 300
 
-    llm_base_url: str = ""
+    # Any OpenAI-compatible API. Only the key is secret.
+    llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
     llm_api_key: str = ""
-    llm_model: str = ""
+    llm_model: str = "gemini-3.5-flash-lite"
 
     # Genie turns that call the model, per day (IST). These never apply to /mcp.
     genie_turns_per_user: int = 60

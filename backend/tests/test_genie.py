@@ -101,6 +101,16 @@ def test_unclear_answers_are_not_a_yes(chat, text):
     assert order_count() == 0
 
 
+def test_yes_answers_the_latest_question_not_an_older_preview(chat):
+    """Found with a real model: it offered a swap while the old preview was still waiting."""
+    c = chat()
+    c.say("paneer biryani", PREVIEW, "Shall I order it?")
+    turn = c.say("something milder?", "How about Jeera Rice instead?")
+    assert turn.preview is None
+    c.say("yes", "Swapping it now.")  # goes to the model, so the biryani is not ordered
+    assert order_count() == 0
+
+
 def test_make_it_two_changes_the_cart_and_needs_a_new_yes(chat):
     c = chat()
     old = c.say("paneer biryani", PREVIEW, "Shall I order it?").preview

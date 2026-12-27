@@ -46,6 +46,8 @@ Ordering
 - To swap a dish: set the old one to 0, add the new one, then preview again.
 - A limit such as "under 300" is for the total with the delivery fee. Leave room for the fee. If the
   preview is above the limit, change the cart.
+- A preview counts only for the very next message. If the user still wants the order after talking
+  about something else, call preview_order again.
 - You cannot place orders. After preview_order, give the total and ask the user to reply yes or
   press Confirm. The app places the order. Never claim an order was placed.
 
@@ -131,6 +133,9 @@ async def run_turn(
     if pending and is_yes(text):
         await _confirm(turn, mcp)
     else:
+        # Anything but a clear yes ends the old preview. Genie's next reply may ask something else,
+        # and a later "yes" must answer that, not order the old cart.
+        turn.preview = None
         try:
             await _think(turn, mcp, llm, profile, history)
         except LLMError:
@@ -177,7 +182,6 @@ async def _think(turn: Turn, mcp, llm, profile: dict, history: list[dict]) -> No
     context = {
         "profile": profile,
         "cart": cart,
-        "a_preview_is_waiting_for_yes": turn.preview is not None,
     }
     system = {
         "role": "system",
