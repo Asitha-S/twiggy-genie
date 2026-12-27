@@ -25,6 +25,7 @@ Keep this list correct as the project grows.
 - Migrate and seed: `cd backend && uv run alembic upgrade head && uv run python scripts/seed.py`
 - Run: `cd backend && uv run uvicorn app.main:app --reload`
 - Test: `cd backend && bash scripts/test.sh` (each file in parallel), or `uv run pytest -q`
+- Smoke test: `cd backend && uv run python scripts/smoke_test.py http://127.0.0.1:8000`
 - Lint: `cd backend && uv run ruff check . && uv run ruff format --check .`
 
 ## Rules that must never be broken

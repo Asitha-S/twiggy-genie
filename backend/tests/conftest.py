@@ -1,8 +1,12 @@
 import os
+import socket
+import threading
+import time
 from pathlib import Path
 
 import psycopg
 import pytest
+import uvicorn
 
 ADMIN_URL = os.environ.get("TEST_ADMIN_URL", "postgresql://twiggy:twiggy@127.0.0.1:5432/twiggy")
 # A different name per run lets test files run side by side.
@@ -18,6 +22,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app.db import engine, transaction
+from app.main import create_app
 from app.services import auth, rate_limit
 from scripts.seed import seed
 
@@ -57,9 +62,7 @@ def make_user():
 
 @pytest.fixture
 def client():
-    from app.main import app
-
-    with TestClient(app, base_url="http://127.0.0.1:8000") as test_client:
+    with TestClient(create_app(), base_url="http://127.0.0.1:8000") as test_client:
         yield test_client
 
 
@@ -70,5 +73,31 @@ def token(client):
         response = client.post("/api/eval/token", json=body)
         assert response.status_code == 200, response.text
         return response.json()["token"]
+
+    return make
+
+
+@pytest.fixture
+def live_server(database):
+    """A real HTTP server, because host checks and MCP sessions need one. Returns its URL."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    server = uvicorn.Server(uvicorn.Config(create_app(), port=port, log_level="warning"))
+    thread = threading.Thread(target=server.run)
+    thread.start()
+    while not server.started:
+        time.sleep(0.01)
+    yield f"http://127.0.0.1:{port}"
+    server.should_exit = True
+    thread.join()
+
+
+@pytest.fixture
+def mcp_token(make_user):
+    def make(*args, **kwargs) -> str:
+        user_id = make_user(*args, **kwargs)
+        with transaction() as db:
+            return auth.issue_token(db, user_id, "mcp")
 
     return make

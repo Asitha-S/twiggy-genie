@@ -1,3 +1,4 @@
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -5,7 +6,11 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str = "postgresql+psycopg://twiggy:twiggy@127.0.0.1:5432/twiggy"
-    base_url: str = "http://127.0.0.1:8000"  # public address of this server
+    # Public address of this server. Render sets RENDER_EXTERNAL_URL by itself.
+    base_url: str = Field(
+        "http://127.0.0.1:8000",
+        validation_alias=AliasChoices("BASE_URL", "RENDER_EXTERNAL_URL"),
+    )
     port: int = 8000
 
     delivery_fee_paise: int = 2000  # flat. Dish prices include tax.
