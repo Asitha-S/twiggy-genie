@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     llm_api_key: str = ""
     llm_model: str = ""
 
+    # Genie turns that call the model, per day (IST). These never apply to /mcp.
+    genie_turns_per_user: int = 60
+    genie_turns_total: int = 1000
+
     @property
     def sqlalchemy_url(self) -> str:
         """Hosts give postgres:// or postgresql:// URLs. SQLAlchemy needs the driver name."""

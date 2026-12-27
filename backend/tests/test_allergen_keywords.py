@@ -48,9 +48,7 @@ def test_already_declared_allergens_are_not_repeated():
 
 
 def test_thali_reason():
-    assert infer_allergens("Veg Thali", ["dairy"]) == {
-        "gluten": "thali, may include bread"
-    }
+    assert infer_allergens("Veg Thali", ["dairy"]) == {"gluten": "thali, may include bread"}
 
 
 def test_unreadable_declared_list_still_infers_from_the_name():

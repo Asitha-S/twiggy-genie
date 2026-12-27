@@ -21,6 +21,7 @@ from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
+from app.config import settings
 from app.db import engine, transaction
 from app.main import create_app
 from app.services import auth, rate_limit
@@ -78,11 +79,12 @@ def token(client):
 
 
 @pytest.fixture
-def live_server(database):
+def live_server(database, monkeypatch):
     """A real HTTP server, because host checks and MCP sessions need one. Returns its URL."""
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
+    monkeypatch.setattr(settings, "port", port)  # Genie calls /mcp on this port
     server = uvicorn.Server(uvicorn.Config(create_app(), port=port, log_level="warning"))
     thread = threading.Thread(target=server.run)
     thread.start()

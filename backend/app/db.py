@@ -6,7 +6,14 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import settings
 
-engine = create_engine(settings.sqlalchemy_url, pool_pre_ping=True, pool_size=10, max_overflow=10)
+# pool_pre_ping replaces connections that died while a hosted database was asleep.
+engine = create_engine(
+    settings.sqlalchemy_url,
+    pool_pre_ping=True,
+    pool_size=10,
+    max_overflow=10,
+    connect_args={"connect_timeout": 15},
+)
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
 
 

@@ -1,10 +1,14 @@
 from datetime import UTC, datetime, timedelta
 
+import psycopg
 import pytest
+from fastapi.testclient import TestClient
 
 from app.config import settings
 from app.db import transaction
+from app.main import create_app
 from app.services import auth
+from tests.conftest import ADMIN_URL, TEST_DB
 
 SIGNUP = {
     "email": "a@example.com", "password": "correct horse", "diet": "veg",
@@ -94,3 +98,34 @@ def test_user_id_in_the_body_is_ignored(client, token):
     mine, theirs = bearer(token()), bearer(token())
     client.post("/api/cart/items", json={"dish_id": "PLAIN", "user_id": 2}, headers=mine)
     assert client.get("/api/cart", headers=theirs).json()["items"] == []
+
+
+def test_health_works_without_the_database_and_ready_does_not(monkeypatch):
+    def no_database():
+        raise ConnectionError("database is asleep")
+
+    monkeypatch.setattr("app.main.transaction", no_database)
+    monkeypatch.setattr("app.db.engine.connect", no_database)
+    with TestClient(create_app(), raise_server_exceptions=False) as http:
+        assert http.get("/health").status_code == 200
+        assert http.get("/ready").status_code == 500
+
+
+def test_ready_checks_the_database(client):
+    assert client.get("/ready").json() == {"status": "ready"}
+
+
+def test_connections_recover_after_the_database_drops_them(client):
+    client.get("/ready")
+    with psycopg.connect(ADMIN_URL, autocommit=True) as admin:  # what Neon does when it sleeps
+        admin.execute(
+            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = %s", [TEST_DB]
+        )
+    assert client.get("/ready").status_code == 200
+
+
+def test_page_is_served_with_a_strict_policy(client):
+    page = client.get("/")
+    assert "default-src 'self'" in page.headers["content-security-policy"]
+    assert client.get("/static/app.js").status_code == 200
+    assert "innerHTML" not in client.get("/static/app.js").text

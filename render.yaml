@@ -18,3 +18,7 @@ services:
         sync: false
       - key: SIM_SPEED
         value: "4"
+      - key: GENIE_TURNS_PER_USER
+        value: "60"
+      - key: GENIE_TURNS_TOTAL
+        value: "1000"

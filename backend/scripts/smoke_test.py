@@ -32,6 +32,7 @@ async def main(base: str) -> None:
     # The first call can be slow if the host was asleep.
     async with httpx.AsyncClient(base_url=base, timeout=120) as http:
         step((await http.get("/health")).status_code == 200, f"{base}/health")
+        step((await http.get("/ready")).status_code == 200, f"{base}/ready, database reachable")
         profile = {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}
         response = await http.post("/api/eval/token", json=profile)
         step(response.status_code == 200, f"POST /api/eval/token -> {response.status_code}")

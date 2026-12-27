@@ -1,0 +1,251 @@
+"use strict";
+// Text from restaurants and from the model is only ever set as textContent, never as HTML.
+
+const $ = (id) => document.getElementById(id);
+const rupees = (n) => "₹" + Number(n).toLocaleString("en-IN");
+let mode = "login"; // login, signup or profile
+let countdown;
+
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+async function api(method, path, body) {
+  let response;
+  try {
+    response = await fetch("/api" + path, {
+      method,
+      headers: body ? { "Content-Type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw { message: "No connection. Check your internet and try again." };
+  }
+  const data = response.status === 204 ? null : await response.json().catch(() => ({}));
+  if (response.ok) return data;
+  const message = data.message || "Please check what you entered and try again.";
+  throw { status: response.status, message: [message, data.hint].filter(Boolean).join(" ") };
+}
+
+// Login, signup and profile share one form.
+async function showForm(next) {
+  mode = next;
+  const text = {
+    login: ["Log in", "Log in", "Create an account"],
+    signup: ["Create an account", "Sign up", "I already have an account"],
+    profile: ["Your profile", "Save", "Back to chat"],
+  }[mode];
+  $("welcome-title").textContent = text[0];
+  $("form-submit").textContent = text[1];
+  $("form-switch").textContent = text[2];
+  $("form-error").textContent = "";
+  const form = $("login-form");
+  for (const name of ["email", "password"]) {
+    form[name].disabled = mode === "profile";
+    form[name].parentElement.hidden = mode === "profile";
+  }
+  form.password.autocomplete = mode === "signup" ? "new-password" : "current-password";
+  $("profile-fields").hidden = mode === "login";
+  $("app").hidden = true;
+  $("welcome").hidden = false;
+  $("nav").hidden = mode !== "profile";
+  if (mode !== "login" && !$("city").options.length) {
+    for (const city of await api("GET", "/cities")) $("city").append(new Option(city, city));
+  }
+  if (mode === "profile") {
+    const profile = await api("GET", "/profile");
+    form.diet.value = profile.diet;
+    form.allergens.value = profile.allergens.join(", ");
+    form.city.value = profile.city;
+    form.address_line.value = profile.address_line;
+    form.budget.value = profile.budget_rupees ?? "";
+  }
+}
+
+$("login-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const login = { email: form.email.value, password: form.password.value };
+  const profile = {
+    diet: form.diet.value,
+    allergens: form.allergens.value.split(",").map((a) => a.trim()).filter(Boolean),
+    city: form.city.value,
+    address_line: form.address_line.value,
+    budget: form.budget.value === "" ? null : Number(form.budget.value),
+  };
+  $("form-submit").disabled = true;
+  try {
+    if (mode === "login") await api("POST", "/auth/login", login);
+    if (mode === "signup") await api("POST", "/auth/signup", { ...login, ...profile });
+    if (mode === "profile") await api("PUT", "/profile", profile);
+    form.password.value = "";
+    await showChat();
+  } catch (error) {
+    $("form-error").textContent = error.message;
+  } finally {
+    $("form-submit").disabled = false;
+  }
+});
+
+$("form-switch").addEventListener("click", () => {
+  if (mode === "profile") showChat();
+  else showForm(mode === "login" ? "signup" : "login");
+});
+$("open-profile").addEventListener("click", () => showForm("profile"));
+$("logout").addEventListener("click", async () => {
+  await api("POST", "/auth/logout").catch(() => {});
+  showForm("login");
+});
+$("new-chat").addEventListener("click", async () => {
+  await api("POST", "/chat/reset");
+  showChat();
+});
+
+function add(node) {
+  $("log").append(node);
+  scrollToEnd();
+  return node;
+}
+
+function scrollToEnd() {
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
+function billLines(cart) {
+  const list = el("ul", undefined, "lines");
+  const line = (name, amount, className) => {
+    const item = el("li", undefined, className);
+    item.append(el("span", name), el("span", amount));
+    list.append(item);
+  };
+  for (const item of cart.items) line(`${item.quantity} × ${item.name}`, rupees(item.line_total_rupees));
+  line("Delivery", rupees(cart.delivery_fee_rupees));
+  line("Total", rupees(cart.total_rupees), "total");
+  return list;
+}
+
+function showCart(cart) {
+  const box = $("cart");
+  box.replaceChildren(el("h2", "Cart"));
+  if (!cart) return box.append(el("p", "The cart could not be loaded.", "error"));
+  if (!cart.items.length) return box.append(el("p", "Empty. Ask Genie for something to eat.", "note"));
+  box.append(el("p", cart.restaurant_name, "note"), billLines(cart));
+  box.append(el("p", `About ${cart.eta_minutes} minutes`, "note"));
+}
+
+function showPreview(preview) {
+  document.querySelector(".card")?.remove();
+  clearInterval(countdown);
+  if (!preview) return;
+  const card = el("div", undefined, "card");
+  card.append(el("h2", `Your order from ${preview.restaurant_name}`), billLines(preview));
+  card.append(el("p", `To ${preview.delivery_address}, in about ${preview.eta_minutes} minutes`, "note"));
+  for (const warning of preview.warnings) card.append(el("p", warning, "note warn"));
+  const reasons = { HIGH_VALUE: "above ₹2,000", OVER_BUDGET: "above your budget" };
+  const needed = preview.required_acknowledgements.map((a) => reasons[a]);
+  if (needed.length) card.append(el("p", `This total is ${needed.join(" and ")}.`, "note warn"));
+  const button = el("button", preview.asked_again ? `Yes, order it even though it is ${needed.join(" and ")}` : "Confirm");
+  button.type = "button";
+  button.addEventListener("click", () => send("yes"));
+  const clock = el("p", "", "note");
+  card.append(button, clock);
+  const tick = () => {
+    const left = Math.floor((new Date(preview.expires_at) - Date.now()) / 1000);
+    clock.textContent = left > 0
+      ? `Valid for ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`
+      : "Expired. Confirm to get a new preview.";
+    if (left <= 0) clearInterval(countdown);
+  };
+  tick();
+  countdown = setInterval(tick, 1000);
+  add(card);
+}
+
+function showOrder(order) {
+  const box = $("order");
+  box.hidden = !order;
+  if (!order) return;
+  const steps = el("ol", undefined, "steps");
+  for (const step of order.timeline) {
+    const name = step.status.replaceAll("_", " ").toLowerCase();
+    steps.append(el("li", `${name}, ${step.at_ist}`, step.reached ? "reached" : ""));
+  }
+  box.replaceChildren(el("h2", `Order ${order.order_id}: ${order.status.replaceAll("_", " ").toLowerCase()}`), steps);
+}
+
+function showTrace(trace) {
+  if (!trace.length) return;
+  const box = el("details", undefined, "trace");
+  box.append(el("summary", `${trace.length} tool call${trace.length > 1 ? "s" : ""}`));
+  const list = el("ol");
+  for (const call of trace) {
+    const args = Object.entries(call.arguments).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join(", ");
+    list.append(el("li", `${call.tool}(${args}) → ${call.result}`, call.ok ? "" : "failed"));
+  }
+  box.append(list);
+  add(box);
+}
+
+async function send(text) {
+  if ($("send").disabled) return;
+  $("send").disabled = true;
+  document.querySelectorAll(".card button").forEach((b) => (b.disabled = true));
+  add(el("div", text, "bubble user"));
+  const waiting = add(el("div", "Genie is working on it…", "bubble"));
+  try {
+    const turn = await api("POST", "/chat", { message: text });
+    waiting.remove();
+    showTrace(turn.trace);
+    add(el("div", turn.reply, "bubble"));
+    showCart(turn.cart);
+    showPreview(turn.preview);
+    if (turn.order) showOrder(turn.order);
+    scrollToEnd(); // again, because the cart panel may have changed size
+  } catch (error) {
+    waiting.remove();
+    if (error.status === 401) return showForm("login");
+    add(el("div", error.message, "bubble problem"));
+    document.querySelectorAll(".card button").forEach((b) => (b.disabled = false));
+  } finally {
+    $("send").disabled = false;
+  }
+}
+
+$("chat-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = $("message").value.trim();
+  if (!text || $("send").disabled) return;
+  $("message").value = "";
+  send(text);
+});
+
+async function showChat() {
+  try {
+    const state = await api("GET", "/chat");
+    $("welcome").hidden = true;
+    $("app").hidden = $("nav").hidden = false;
+    $("log").replaceChildren();
+    if (!state.messages.length) add(el("div", "Hi! What would you like to eat?", "bubble"));
+    for (const m of state.messages) add(el("div", m.text, m.role === "user" ? "bubble user" : "bubble"));
+    showCart(state.cart);
+    showPreview(state.preview);
+    showOrder(state.order);
+    scrollToEnd();
+    $("message").focus();
+  } catch (error) {
+    await showForm("login");
+    if (error.status !== 401) $("form-error").textContent = error.message;
+  }
+}
+
+// Follow an order that is still on its way.
+setInterval(async () => {
+  if (document.hidden || $("app").hidden || $("order").hidden) return;
+  if (/delivered|cancelled/.test($("order").querySelector("h2").textContent)) return;
+  showOrder(await api("GET", "/chat/order").catch(() => null));
+}, 15000);
+
+showChat();
