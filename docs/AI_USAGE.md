@@ -8,6 +8,8 @@
 - **Tonight's build, Part 4:** Claude Code wrote the eval runner and grader, the CI workflow, the README
   and ARCHITECTURE.md. The expected grades for requests that cannot be met were written before the
   first eval run, in `docs/DATA_NOTES.md`.
+- **After the first final check:** Claude Code added voice, live tracking, streaming and "my usual", each
+  with its own tests or browser check, commit and deployment.
 - **What AI got wrong along the way:** the eval grader first marked a correct answer as a failure,
   because it counted a restaurant name the user had typed as invented. Reading the traces showed it. An
   early version of Genie could have ordered an older cart when the user said "yes" to a newer

@@ -83,6 +83,12 @@ at most 10 tool calls per turn.
   suggested a different dish while an older preview was waiting, so "yes" would have ordered the wrong
   one.
 - The cart panel and the preview card show what the server returned, not what the model said.
+- **Streaming** sends each tool call and piece of text to the page as it happens. The turn runs in its own
+  task, so closing the tab cannot stop it halfway.
+- **"My usual"** is the dish the user has ordered most. Dishes the rules would block today are left out,
+  and the order still needs a preview and a yes. Genie gets this only for users who have ordered before.
+- **Voice** uses the browser's own speech features. A spoken message takes the same path as a typed one,
+  so a spoken "yes" gets the same check.
 
 ## Data model
 
@@ -110,7 +116,8 @@ erDiagram
 - `confirmations.order_id` is unique, so even a bug could not attach two orders to one confirmation.
 - `order_items` copies names and prices, so later menu changes do not alter old orders.
 - Order status is not stored. It is calculated from `placed_at` and the clock, so it stays correct when
-  the free server sleeps.
+  the free server sleeps. The page gets each change as a server-sent event. Because the times are known,
+  the server only reads the database when a status is due to change.
 
 ## Security
 
@@ -132,7 +139,7 @@ erDiagram
 | Rate limits in memory | No extra service | Correct for one process only |
 | Free hosting | Costs nothing | About a minute to wake up after 15 idle minutes |
 | Free Gemini tier, with a second model as backup | Costs nothing. Limits are per model, so Genie moves to the second one when the first is used up or hangs | 15 requests a minute and 500 a day for the main model, and the backup asks questions less reliably |
-| No streaming | Simpler to build and test tonight | Replies appear all at once |
+| Voice through the browser | No cost and no new service | Not every browser supports it, and quality depends on the browser |
 
 ## Known limits
 

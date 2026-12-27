@@ -24,3 +24,6 @@ live deployment. Report as soon as a part runs 20 minutes late.
 
 `spike/` was never added to the repo, so the MCP server is written from the installed `mcp==2.4.1`
 source.
+
+After Stop C there was time left, so streaming, live tracking, "my usual" and voice were added, one commit
+each. The safety rules, `place_order` and Genie's instructions for new users did not change.

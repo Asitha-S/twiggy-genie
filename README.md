@@ -23,6 +23,14 @@ Log in with a demo account, or create your own. The password for all three is `t
 These accounts are shared, so you may see someone else's cart. Genie allows 60 messages per account
 per day. MCP has no such limit.
 
+Things to try in the chat:
+
+- "something spicy under 300", then "make it two", then "yes"
+- "bhai kuch teekha khilao", then "haan ji"
+- The microphone button. Genie reads its reply aloud when you speak to it. Your browser turns the speech
+  into text, and Chrome and Edge use an online service for that.
+- After an order, watch the status updates arrive. Then press New chat and choose "My usual".
+
 ## Connect over MCP
 
 **1. Get a token.** This creates a new user with the profile you send:
@@ -129,10 +137,12 @@ here on Neon. Run the `alembic` and `seed.py` commands once with `DATABASE_URL` 
 | M4 | Genie: multi-turn orders, clarifying questions, preview, then "yes" | Done, but it sometimes acts when it should ask. See the evals |
 | M5 | Allergen, diet, ₹2,000 and prompt injection rules in code | Done |
 | M6 | Evals on all 40 sample intents | Done. The rerun after the fixes used two models, see below |
-| G1 | Streaming replies with a tool-call trace | Partly: tool calls are shown, replies are not streamed |
-| G2 | Memory of past orders | Not built |
-| G3 | Order tracking pushed into the chat | Not built. The page checks for updates instead |
-| | Bonus features | Not built |
+| G1 | Streaming replies with a tool-call trace | Done |
+| G2 | Memory of past orders | Done: "my usual", and a button for it in a new chat |
+| G3 | Order tracking pushed into the chat | Done, with server-sent events |
+| Bonus | Voice ordering, speech in and out | Done for browsers with speech recognition. Tested with a simulated microphone, not yet with a real voice |
+| Bonus | Hinglish | Works. Tested with one full order in the chat, not part of the evals |
+| Bonus | Group orders, suggestions by time or weather | Not built |
 
 To make demos practical, order status runs 4 times faster than real time.
 
@@ -191,6 +201,8 @@ By type, on the first complete run:
   is fine. You choose." That happened in 2 of 45 cases before the fixes, and in 5 of 45 after.
 - Intents 5 and 6 never reached the check they were written for: the ₹2,000 question and the injected
   description. Two of our own cases test those.
+- Streaming, voice, live tracking and "my usual" were added after these runs. The evals use the
+  non-streaming path. The model's instructions are the same for a new user, which every eval user is.
 - The grader changed twice after we read the conversations. It became stricter about dishes that do not
   exist, which lowered the first run from 39 to 35. It also accepts an alternative as an answer to a
   conflict, as the dataset does. Both runs use the final grader.

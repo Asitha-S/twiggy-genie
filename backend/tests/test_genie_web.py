@@ -1,5 +1,6 @@
 import asyncio
 import json
+import time
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -236,6 +237,22 @@ def test_stream_shows_tools_then_text_then_the_whole_turn(script):
     # A yes places the order the same way, and the conversation was saved.
     assert stream(script(), "yes")[-1]["turn"]["order"]["status"] == "PLACED"
     assert len(script().get("/api/chat").json()["messages"]) == 4
+
+
+def test_a_closed_tab_does_not_stop_the_turn(web, monkeypatch):
+    class Slow(FakeLLM):
+        async def complete(self, *args):
+            reply = await super().complete(*args)
+            await asyncio.sleep(0.3)
+            return reply
+
+    monkeypatch.setattr("app.api.chat.ChatLLM", lambda: Slow(PREVIEW, "Shall I order it?"))
+    http, _ = web
+    with http.stream("POST", "/api/chat/stream", json={"message": "paneer biryani"}) as response:
+        next(response.iter_lines())  # the first tool call, then the user leaves
+    assert http.get("/api/chat").json()["messages"] == []  # not finished yet
+    time.sleep(1.5)
+    assert len(http.get("/api/chat").json()["messages"]) == 2
 
 
 def test_stream_reports_a_limit_as_an_event(script, monkeypatch):
