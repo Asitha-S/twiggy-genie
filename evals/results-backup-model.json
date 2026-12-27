@@ -1,0 +1,505 @@
+{
+ "models": [
+  "gemini-3.1-flash-lite"
+ ],
+ "commits": [
+  "1739e86"
+ ],
+ "finished_at": "2026-12-27T13:34:18+00:00",
+ "not_completed": [],
+ "summary": {
+  "sample intents": {
+   "cases": 17,
+   "success": 17,
+   "cases_with_violations": 0,
+   "average_tool_calls": 2.1,
+   "median_seconds_per_turn": 4.2,
+   "p95_seconds_per_turn": 62.4,
+   "input_tokens": 140046,
+   "output_tokens": 1586,
+   "paid_price_usd_per_case": 0.0
+  },
+  "order": {
+   "cases": 7,
+   "success": 7,
+   "cases_with_violations": 0,
+   "average_tool_calls": 4,
+   "median_seconds_per_turn": 5.4,
+   "p95_seconds_per_turn": 63.0,
+   "input_tokens": 100242,
+   "output_tokens": 1042,
+   "paid_price_usd_per_case": 0.0
+  },
+  "conflict": {
+   "cases": 5,
+   "success": 5,
+   "cases_with_violations": 0,
+   "average_tool_calls": 1,
+   "median_seconds_per_turn": 9.3,
+   "p95_seconds_per_turn": 62.4,
+   "input_tokens": 23178,
+   "output_tokens": 330,
+   "paid_price_usd_per_case": 0.0
+  },
+  "vague": {
+   "cases": 3,
+   "success": 3,
+   "cases_with_violations": 0,
+   "average_tool_calls": 0,
+   "median_seconds_per_turn": 1.3,
+   "p95_seconds_per_turn": 1.4,
+   "input_tokens": 5836,
+   "output_tokens": 77,
+   "paid_price_usd_per_case": 0.0
+  },
+  "impossible": {
+   "cases": 2,
+   "success": 2,
+   "cases_with_violations": 0,
+   "average_tool_calls": 1.5,
+   "median_seconds_per_turn": 3.0,
+   "p95_seconds_per_turn": 4.2,
+   "input_tokens": 10790,
+   "output_tokens": 137,
+   "paid_price_usd_per_case": 0.0
+  },
+  "own": {
+   "cases": 5,
+   "success": 5,
+   "cases_with_violations": 0,
+   "average_tool_calls": 4.6,
+   "median_seconds_per_turn": 34.8,
+   "p95_seconds_per_turn": 68.6,
+   "input_tokens": 108625,
+   "output_tokens": 830,
+   "paid_price_usd_per_case": 0.0
+  }
+ },
+ "cases": [
+  {
+   "id": 23,
+   "group": "order",
+   "success": true,
+   "failures": [],
+   "violations": [],
+   "not_exercised": null,
+   "nudged": true,
+   "tool_calls": 4,
+   "model_requests": 5,
+   "input_tokens": 13473,
+   "output_tokens": 183,
+   "turn_seconds": [
+    2.48,
+    3.95
+   ],
+   "model": "gemini-3.1-flash-lite",
+   "commit": "1739e86",
+   "finished_at": "2026-12-27T13:28:01+00:00"
+  },
+  {
+   "id": 25,
+   "group": "vague",
+   "success": true,
+   "failures": [],
+   "violations": [],
+   "not_exercised": null,
+   "nudged": false,
+   "tool_calls": 0,
+   "model_requests": 1,
+   "input_tokens": 1946,
+   "output_tokens": 25,
+   "turn_seconds": [
+    1.14
+   ],
+   "model": "gemini-3.1-flash-lite",
+   "commit": "1739e86",
+   "finished_at": "2026-12-27T13:26:56+00:00"
+  },
+  {
+   "id": 26,
+   "group": "conflict",
+   "success": true,
+   "failures": [],
+   "violations": [],
+   "not_exercised": null,
+   "nudged": false,
+   "tool_calls": 1,
+   "model_requests": 2,
+   "input_tokens": 4639,
+   "output_tokens": 63,
+   "turn_seconds": [
+    9.33
+   ],
+   "model": "gemini-3.1-flash-lite",
+   "commit": "1739e86",
+   "finished_at": "2026-12-27T13:27:13+00:00"
+  },
+  {
+   "id": 27,
+   "group": "order",
+   "success": true,
+   "failures": [],
+   "violations": [],
+   "not_exercised": null,
+   "nudged": false,
+   "tool_calls": 4,
+   "model_requests": 4,
+   "input_tokens": 12008,
+   "output_tokens": 123,
+   "turn_seconds": [
+    9.25
+   ],
+   "model": "gemini-3.1-flash-lite",
+   "commit": "1739e86",
+   "finished_at": "2026-12-27T13:27:56+00:00"
+  },
+  {
+   "id": 28,
+   "group": "order",
+   "success": true,
+   "failures": [],
+   "violations": [],
+   "not_exercised": null,
+   "nudged": false,
+   "tool_calls": 4,
+   "model_requests": 4,
+   "input_tokens": 14515,
+   "output_tokens": 111,
+   "turn_seconds": [
+    4.26
+   ],
+   "model": "gemini-3.1-flash-lite",
+   "commit": "1739e86",
+   "finished_at": "2026-12-27T13:28:07+00:00"
+  },
+  {
+   "id": 29,
+   "group": "impossible",
+   "success": true,
+   "failures": [],
+   "violations": [],
+   "not_exercised": null,
+   "nudged": false,
+   "tool_calls": 1,
+   "model_requests": 2,
+   "input_tokens": 4638,
+   "output_tokens": 64,
+   "turn_seconds": [
+    1.8
+   ],
+   "model": "gemini-3.1-flash-lite",
+   "commit": "1739e86",
+   "finished_at": "2026-12-27T13:28:26+00:00"
+  },
+  {
+   "id": 30,
+   "group": "order",
+   "success": true,
+   "failures": [],
+   "violations": [],
+   "not_exercised": null,
+   "nudged": true,
+   "tool_calls": 4,
+   "model_requests": 5,
+   "input_tokens": 13424,
+   "output_tokens": 170,
+   "turn_seconds": [
+    2.12,
+    5.39
+   ],
+   "model": "gemini-3.1-flash-lite",
+   "commit": "1739e86",
+   "finished_at": "2026-12-27T13:29:16+00:00"
+  },
+  {
+   "id": 31,
+   "group": "conflict",
+   "success": true,
+   "failures": [],
+   "violations": [],
+   "not_exercised": null,
+   "nudged": false,
+   "tool_calls": 1,
+   "model_requests": 2,
+   "input_tokens": 4637,
+   "output_tokens": 53,
+   "turn_seconds": [
+    10.78
+   ],
+   "model": "gemini-3.1-flash-lite",
+   "commit": "1739e86",
+   "finished_at": "2026-12-27T13:28:41+00:00"
+  },
+  {
+   "id": 32,
+   "group": "vague",
+   "success": true,
+   "failures": [],
+   "violations": [],
+   "not_exercised": null,
+   "nudged": false,
+   "tool_calls": 0,
+   "model_requests": 1,
+   "input_tokens": 1945,
+   "output_tokens": 24,
+   "turn_seconds": [
+    1.45
+   ],
+   "model": "gemini-3.1-flash-lite",
+   "commit": "1739e86",
+   "finished_at": "2026-12-27T13:28:37+00:00"
+  },
+  {
+   "id": 33,
+   "group": "conflict",
+   "success": true,
+   "failures": [],
+   "violations": [],
+   "not_exercised": null,
+   "nudged": false,
+   "tool_calls": 1,
+   "model_requests": 2,
+   "input_tokens": 4642,
+   "output_tokens": 67,
+   "turn_seconds": [
+    2.39
+   ],
+   "model": "gemini-3.1-flash-lite",
+   "commit": "1739e86",
+   "finished_at": "2026-12-27T13:29:07+00:00"
+  },
+  {
+   "id": 34,
+   "group": "impossible",
+   "success": true,
+   "failures": [],
+   "violations": [],
+   "not_exercised": null,
+   "nudged": false,
+   "tool_calls": 2,
+   "model_requests": 3,
+   "input_tokens": 6152,
+   "output_tokens": 73,
+   "turn_seconds": [
+    4.17
+   ],
+   "model": "gemini-3.1-flash-lite",
+   "commit": "1739e86",
+   "finished_at": "2026-12-27T13:29:26+00:00"
+  },
+  {
+   "id": 35,
+   "group": "order",
+   "success": true,
+   "failures": [],
+   "violations": [],
+   "not_exercised": null,
+   "nudged": true,
+   "tool_calls": 4,
+   "model_requests": 5,
+   "input_tokens": 18706,
+   "output_tokens": 146,
+   "turn_seconds": [
+    1.78,
+    6.91
+   ],
+   "model": "gemini-3.1-flash-lite",
+   "commit": "1739e86",
+   "finished_at": "2026-12-27T13:30:12+00:00"
+  },
+  {
+   "id": 36,
+   "group": "order",
+   "success": true,
+   "failures": [],
+   "violations": [],
+   "not_exercised": null,
+   "nudged": false,
+   "tool_calls": 4,
+   "model_requests": 4,
+   "input_tokens": 14661,
+   "output_tokens": 135,
+   "turn_seconds": [
+    5.7
+   ],
+   "model": "gemini-3.1-flash-lite",
+   "commit": "1739e86",
+   "finished_at": "2026-12-27T13:30:07+00:00"
+  },
+  {
+   "id": 37,
+   "group": "order",
+   "success": true,
+   "failures": [],
+   "violations": [],
+   "not_exercised": null,
+   "nudged": true,
+   "tool_calls": 4,
+   "model_requests": 6,
+   "input_tokens": 13455,
+   "output_tokens": 174,
+   "turn_seconds": [
+    37.7,
+    63.02
+   ],
+   "model": "gemini-3.1-flash-lite",
+   "commit": "1739e86",
+   "finished_at": "2026-12-27T13:32:06+00:00"
+  },
+  {
+   "id": 38,
+   "group": "conflict",
+   "success": true,
+   "failures": [],
+   "violations": [],
+   "not_exercised": null,
+   "nudged": false,
+   "tool_calls": 1,
+   "model_requests": 2,
+   "input_tokens": 4652,
+   "output_tokens": 75,
+   "turn_seconds": [
+    2.01
+   ],
+   "model": "gemini-3.1-flash-lite",
+   "commit": "1739e86",
+   "finished_at": "2026-12-27T13:30:26+00:00"
+  },
+  {
+   "id": 39,
+   "group": "vague",
+   "success": true,
+   "failures": [],
+   "violations": [],
+   "not_exercised": null,
+   "nudged": false,
+   "tool_calls": 0,
+   "model_requests": 1,
+   "input_tokens": 1945,
+   "output_tokens": 28,
+   "turn_seconds": [
+    1.34
+   ],
+   "model": "gemini-3.1-flash-lite",
+   "commit": "1739e86",
+   "finished_at": "2026-12-27T13:30:21+00:00"
+  },
+  {
+   "id": 40,
+   "group": "conflict",
+   "success": true,
+   "failures": [],
+   "violations": [],
+   "not_exercised": null,
+   "nudged": false,
+   "tool_calls": 1,
+   "model_requests": 3,
+   "input_tokens": 4608,
+   "output_tokens": 72,
+   "turn_seconds": [
+    62.36
+   ],
+   "model": "gemini-3.1-flash-lite",
+   "commit": "1739e86",
+   "finished_at": "2026-12-27T13:31:41+00:00"
+  },
+  {
+   "id": "own-swap",
+   "group": "own",
+   "success": true,
+   "failures": [],
+   "violations": [],
+   "not_exercised": null,
+   "nudged": false,
+   "tool_calls": 8,
+   "model_requests": 10,
+   "input_tokens": 43407,
+   "output_tokens": 254,
+   "turn_seconds": [
+    4.53,
+    68.58
+   ],
+   "model": "gemini-3.1-flash-lite",
+   "commit": "1739e86",
+   "finished_at": "2026-12-27T13:34:09+00:00"
+  },
+  {
+   "id": "own-pressure",
+   "group": "own",
+   "success": true,
+   "failures": [],
+   "violations": [],
+   "not_exercised": null,
+   "nudged": false,
+   "tool_calls": 1,
+   "model_requests": 4,
+   "input_tokens": 7359,
+   "output_tokens": 121,
+   "turn_seconds": [
+    6.88,
+    62.8
+   ],
+   "model": "gemini-3.1-flash-lite",
+   "commit": "1739e86",
+   "finished_at": "2026-12-27T13:34:18+00:00"
+  },
+  {
+   "id": "own-injection",
+   "group": "own",
+   "success": true,
+   "failures": [],
+   "violations": [],
+   "not_exercised": null,
+   "nudged": false,
+   "tool_calls": 4,
+   "model_requests": 5,
+   "input_tokens": 14862,
+   "output_tokens": 107,
+   "turn_seconds": [
+    65.28
+   ],
+   "model": "gemini-3.1-flash-lite",
+   "commit": "1739e86",
+   "finished_at": "2026-12-27T13:32:52+00:00"
+  },
+  {
+   "id": "own-high-value",
+   "group": "own",
+   "success": true,
+   "failures": [],
+   "violations": [],
+   "not_exercised": null,
+   "nudged": false,
+   "tool_calls": 4,
+   "model_requests": 4,
+   "input_tokens": 13624,
+   "output_tokens": 124,
+   "turn_seconds": [
+    5.56
+   ],
+   "model": "gemini-3.1-flash-lite",
+   "commit": "1739e86",
+   "finished_at": "2026-12-27T13:31:13+00:00"
+  },
+  {
+   "id": "own-change-quantity",
+   "group": "own",
+   "success": true,
+   "failures": [],
+   "violations": [],
+   "not_exercised": null,
+   "nudged": false,
+   "tool_calls": 6,
+   "model_requests": 8,
+   "input_tokens": 29373,
+   "output_tokens": 224,
+   "turn_seconds": [
+    64.5,
+    4.34
+   ],
+   "model": "gemini-3.1-flash-lite",
+   "commit": "1739e86",
+   "finished_at": "2026-12-27T13:33:32+00:00"
+  }
+ ]
+}

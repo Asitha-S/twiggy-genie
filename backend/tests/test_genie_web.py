@@ -136,12 +136,17 @@ def test_adapter_retries_then_reads_usage(monkeypatch):
     assert left == []
 
 
-def test_adapter_moves_to_the_backup_model_when_the_first_is_out_of_quota(monkeypatch):
+@pytest.mark.parametrize("trouble", [429, 503, "hangs"])
+def test_adapter_moves_to_the_backup_model(monkeypatch, trouble):
     asked = []
 
     def answer(request):
         asked.append(json.loads(request.content)["model"])
-        return httpx.Response(429 if asked[-1] == "main" else 200, json=GOOD)
+        if asked[-1] == "backup":
+            return httpx.Response(200, json=GOOD)
+        if trouble == "hangs":
+            raise httpx.ReadTimeout("too slow")
+        return httpx.Response(trouble)
 
     monkeypatch.setattr(settings, "llm_model", "main")
     monkeypatch.setattr(settings, "llm_backup_model", "backup")

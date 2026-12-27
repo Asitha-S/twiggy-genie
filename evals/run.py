@@ -36,7 +36,7 @@ DATA = HERE.parent / "data" / "raw" / "twiggy_genie_v1"
 TRACES = HERE / "traces"
 # US dollars per million input and output tokens, from Google's price page on 27 Dec 2026. We pay
 # nothing on the free tier, so this is what the same tokens would cost on the paid one.
-PAID_PRICE = {"gemini-3.5-flash-lite": (0.30, 2.50)}
+PAID_PRICE = {"gemini-3.5-flash-lite": (0.30, 2.50), "gemini-3.1-flash-lite": (0.25, 1.50)}
 NUDGE = "Anything that fits my request is fine. You choose."
 
 
@@ -243,9 +243,15 @@ def percentile(values: list[float], share: float) -> float:
     return ordered[min(len(ordered) - 1, round(share * (len(ordered) - 1)))]
 
 
-def paid_cost(row: dict) -> float:
-    into, out = PAID_PRICE.get(row["model"], (0, 0))
-    return (row["input_tokens"] * into + row["output_tokens"] * out) / 1_000_000
+def paid_cost(rows: list[dict]) -> float | None:
+    """Average per case, or None when a model's price is not in the table."""
+    if any(r["model"] not in PAID_PRICE for r in rows):
+        return None
+    total = 0.0
+    for r in rows:
+        into, out = PAID_PRICE[r["model"]]
+        total += r["input_tokens"] * into + r["output_tokens"] * out
+    return round(total / 1_000_000 / len(rows), 5)
 
 
 def summarize(results: list[dict]) -> dict:
@@ -260,7 +266,7 @@ def summarize(results: list[dict]) -> dict:
             "p95_seconds_per_turn": round(percentile(seconds, 0.95), 1) if seconds else None,
             "input_tokens": sum(r["input_tokens"] for r in rows),
             "output_tokens": sum(r["output_tokens"] for r in rows),
-            "paid_price_usd_per_case": round(statistics.mean(paid_cost(r) for r in rows), 5),
+            "paid_price_usd_per_case": paid_cost(rows),
         }
 
     official = [r for r in results if r["group"] != "own"]

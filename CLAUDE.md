@@ -26,7 +26,8 @@ Keep this list correct as the project grows.
 - Run: `cd backend && uv run uvicorn app.main:app --reload`
 - Test: `cd backend && bash scripts/test.sh` (each file in parallel), or `uv run pytest -q`
 - Smoke test: `cd backend && uv run python scripts/smoke_test.py http://127.0.0.1:8000`
-- Lint: `cd backend && uv run ruff check . && uv run ruff format --check .`
+- Evals: `cd backend && uv run python ../evals/run.py` with the app running (about 20 minutes on Gemini's free tier)
+- Lint: `cd backend && uv run ruff check --config pyproject.toml . ../evals && uv run ruff format --check --config pyproject.toml . ../evals`
 
 ## Rules that must never be broken
 1. REST routes and MCP tools call `services/`. They contain no business logic and no SQL.

@@ -31,7 +31,7 @@ class ChatLLM:
         self.http = httpx.AsyncClient(
             base_url=settings.llm_base_url.rstrip("/") + "/",
             headers={"Authorization": f"Bearer {settings.llm_api_key}"},
-            timeout=60,
+            timeout=25,  # a normal answer takes under 10 seconds
             transport=transport,
         )
 
@@ -41,7 +41,10 @@ class ChatLLM:
             body["tools"] = tools
         problem = ""
         for attempt in range(self.tries):
-            if attempt and problem != "switched model":
+            if attempt and self.backup and self.model != self.backup:
+                # Free quotas are per model. Stay on the backup for the rest of this turn.
+                self.model = self.backup
+            elif attempt:
                 await asyncio.sleep(2**attempt)
             try:
                 response = await self.http.post(
@@ -53,10 +56,6 @@ class ChatLLM:
             if response.status_code == 200:
                 return self._read(response.json())
             problem = f"HTTP {response.status_code}"
-            if response.status_code == 429 and self.backup and self.model != self.backup:
-                # Free quotas are per model. Stay on the backup for the rest of this turn.
-                self.model, problem = self.backup, "switched model"
-                continue
             if response.status_code != 429 and response.status_code < 500:
                 break  # trying again cannot fix a bad request or a bad key
         # Only the kind of problem. The full error text can contain the API key.

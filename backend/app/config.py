@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
     llm_api_key: str = ""
     llm_model: str = "gemini-3.5-flash-lite"
-    llm_backup_model: str = "gemini-3.1-flash-lite"  # used when the first is out of quota
+    llm_backup_model: str = "gemini-3.1-flash-lite"  # used when the first one fails
 
     # Genie turns that call the model, per day (IST). These never apply to /mcp.
     genie_turns_per_user: int = 60
